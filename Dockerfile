@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 LABEL org.opencontainers.image.title="OpenLearn" \
       org.opencontainers.image.description="Free, open source knowledge platform: wiki, quizzes, revision cards, branching stories." \
