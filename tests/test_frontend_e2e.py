@@ -3538,6 +3538,15 @@ def test_a_questionnaire_carries_its_own_qr_code_and_share_links(browser):
         )
         assert created.status == 201, created.text()
         quiz_id = created.json()["id"]
+        # The address only opens once the questionnaire is published: a draft
+        # offers the way to publish instead of a link (see
+        # test_a_draft_offers_no_address_that_no_one_else_can_open).
+        published = api.post(
+            f"{BASE_URL}/api/v1/quizzes/{quiz_id}/publish",
+            headers=headers,
+            data={"note": "", "visibility": "private"},
+        )
+        assert published.ok, published.text()
 
         page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
         card = page.locator(".share-card")
@@ -3900,6 +3909,134 @@ def test_the_editor_previews_the_draft_without_publishing_it(browser):
         context.close()
 
 
+def test_a_draft_offers_no_address_that_no_one_else_can_open(browser):
+    """A draft answers 404 to everyone else, so it must not hand out a link.
+
+    The detail page printed the address and a QR code as soon as a questionnaire
+    had a title. An author who had just finished hers copied that address and
+    sent it to her class; her pupils read « introuvable ». The page now says the
+    document is not published, and offers to publish it instead of a dead link —
+    and the same address works the moment it is published.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        register_through_ui(page, f"draftlink-{uuid.uuid4().hex[:10]}@example.org", "Draft Author")
+        api = context.request
+        csrf = next(
+            (cookie["value"] for cookie in context.cookies() if cookie["name"] == "ol_csrf"), ""
+        )
+        quiz = api.post(
+            f"{BASE_URL}/api/v1/quizzes",
+            headers={"X-CSRF-Token": csrf},
+            data={
+                "title": "Vérification des connaissances période 1",
+                "description": "Finie, pas encore publiée.",
+                "mode": "qcm",
+                "questions": [
+                    {
+                        "text_html": "<p>Quel est le rôle du trot ?</p>",
+                        "options": [
+                            {"text": "Une allure à deux temps", "is_correct": True},
+                            {"text": "Une allure à quatre temps", "is_correct": False},
+                        ],
+                    }
+                ],
+            },
+        ).json()
+
+        page.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
+
+        # No address, no QR code: only the reason and the way to publish.
+        draft_card = page.locator(".share-draft")
+        expect(draft_card).to_be_visible(timeout=15000)
+        assert "is not published yet" in draft_card.inner_text()
+        assert page.locator("[data-share-copy]").count() == 0
+        assert page.locator("[data-share-qr]").count() == 0
+
+        # A stranger is told the document does not exist, and nothing more.
+        stranger = browser.new_context()
+        try:
+            anonymous = stranger.new_page()
+            anonymous.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
+            expect(anonymous.locator(".empty h2")).to_be_visible(timeout=15000)
+            assert "Not found" in anonymous.locator(".empty h2").inner_text()
+        finally:
+            stranger.close()
+
+        # Publishing from that card turns the address into a working one.
+        draft_card.locator('[data-act="publish"]').click()
+        expect(page.locator("[data-share-copy]").first).to_be_visible(timeout=20000)
+        detail = api.get(f"{BASE_URL}/api/v1/quizzes/{quiz['id']}").json()
+        assert detail["status"] == "private", detail.get("status")
+        assert detail["published_version"] == 1
+
+        stranger = browser.new_context()
+        try:
+            anonymous = stranger.new_page()
+            anonymous.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
+            expect(anonymous.locator("h1")).to_contain_text(
+                "Vérification des connaissances", timeout=15000
+            )
+            assert "Not found" not in anonymous.locator("body").inner_text()
+        finally:
+            stranger.close()
+        assert not [error for error in recorder.errors if "pageerror" in error], recorder.errors
+    finally:
+        context.close()
+
+
+def test_an_unpublished_quiz_says_why_its_address_is_missing(browser):
+    """« Introuvable » on your own questionnaire has one usual cause: a draft.
+
+    The message named nothing, so a logged-out author concluded the link was
+    broken. It now says the document may exist unpublished, and offers both the
+    sign-in page (coming back to this address) and the author's own list.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        register_through_ui(page, f"draftwhy-{uuid.uuid4().hex[:10]}@example.org", "Draft Author")
+        api = context.request
+        csrf = next(
+            (cookie["value"] for cookie in context.cookies() if cookie["name"] == "ol_csrf"), ""
+        )
+        quiz = api.post(
+            f"{BASE_URL}/api/v1/quizzes",
+            headers={"X-CSRF-Token": csrf},
+            data={
+                "title": "Pas encore publié",
+                "description": "",
+                "mode": "qcm",
+                "questions": [
+                    {
+                        "text_html": "<p>Un brouillon reste-t-il invisible ?</p>",
+                        "options": [
+                            {"text": "Oui", "is_correct": True},
+                            {"text": "Non", "is_correct": False},
+                        ],
+                    }
+                ],
+            },
+        ).json()
+    finally:
+        context.close()
+
+    stranger = browser.new_context()
+    try:
+        anonymous = stranger.new_page()
+        anonymous.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
+        empty = anonymous.locator(".empty")
+        expect(empty).to_be_visible(timeout=15000)
+        text = empty.inner_text()
+        assert "Not found" in text
+        assert "may exist without being published" in text, text
+        # The way back in keeps the address the reader came for.
+        sign_in = empty.locator('a[href*="/login"]').first
+        expect(sign_in).to_be_visible()
+        assert "returnTo" in (sign_in.get_attribute("href") or "")
+    finally:
+        stranger.close()
+
+
 def test_an_ending_is_the_scene_its_author_wrote(browser):
     """No « Fin » heading over the closing card: the tooltip says what it is.
 
@@ -4002,6 +4139,15 @@ def test_a_share_code_opens_full_screen_for_the_room(browser):
             },
         ).json()
 
+        # A share card belongs to a live questionnaire: publish it privately, as
+        # the trainer would before projecting the address.
+        published = api.post(
+            f"{BASE_URL}/api/v1/quizzes/{quiz['id']}/publish",
+            headers={"X-CSRF-Token": csrf},
+            data={"note": "", "visibility": "private"},
+        )
+        assert published.ok, published.text()
+
         page.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
         opener = page.locator(".share-qr-open").first
         expect(opener).to_be_visible(timeout=15000)
@@ -4074,6 +4220,13 @@ def test_the_two_sharing_switches_hide_one_block_each(browser):
                 ],
             },
         ).json()
+
+        published = api.post(
+            f"{BASE_URL}/api/v1/quizzes/{quiz['id']}/publish",
+            headers=headers,
+            data={"note": "", "visibility": "private"},
+        )
+        assert published.ok, published.text()
 
         def switches(qr: bool, social: bool):
             response = api.put(

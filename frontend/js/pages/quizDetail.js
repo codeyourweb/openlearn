@@ -31,11 +31,19 @@ export async function renderQuizDetail({ id, query }) {
   try {
     quiz = await api.get(`/api/v1/quizzes/${id}?lang=${encodeURIComponent(currentLanguage())}`);
   } catch (error) {
+    // A draft answers 404 to anyone but its author, so the visitor may well be
+    // standing on their own questionnaire, logged out or on another device.
+    // Say what "not found" actually means here, and offer both ways in.
     root.innerHTML = `
       <div class="empty">
         <h2>${t("error.not_found")}</h2>
         <p class="muted">${escapeHtml(error.detail || "")}</p>
-        <a class="btn mt-2" href="/" data-link>${t("action.back")}</a>
+        <p class="muted small">${t("quiz.not_found_hint")}</p>
+        <div class="row-wrap mt-2">
+          <a class="btn" href="/login?returnTo=${encodeURIComponent(`/quizzes/${id}`)}" data-link>${t("nav.signin")}</a>
+          <a class="btn btn-quiet" href="/dashboard" data-link>${t("nav.dashboard")}</a>
+          <a class="btn btn-ghost" href="/" data-link>${t("action.back")}</a>
+        </div>
       </div>`;
     return root;
   }
@@ -61,6 +69,9 @@ export async function renderQuizDetail({ id, query }) {
 
   const isOwner = isLoggedIn() && state.user && (quiz.owner_id === state.user.id || state.user.is_staff);
   const status = quiz.status;
+  // "public" is in the catalogue, "private" is reachable by its address alone —
+  // both are live. A draft and a pending publication are not.
+  const isLive = status === "public" || status === "private";
   const isStory = quiz.mode === "adventure";
   const languageList = quiz.languages || [quiz.default_language];
   const languages = languageList.map(languageLabel).join(", ");
@@ -439,10 +450,27 @@ export async function renderQuizDetail({ id, query }) {
               <div><dt>${t("common.updated")}</dt><dd>${formatDate(quiz.updated_at)}</dd></div>
             </dl>
           </div>
-          ${shareCard(`${window.location.origin}/quizzes/${quiz.id}`, {
-            title: quiz.title,
-            hint: t("share.qr_hint_quiz"),
-          })}
+          ${
+            // An unpublished questionnaire answers 404 to everyone else: handing
+            // out its address would send the author's pupils to a dead page.
+            isLive
+              ? shareCard(`${window.location.origin}/quizzes/${quiz.id}`, {
+                  title: quiz.title,
+                  hint: t("share.qr_hint_quiz"),
+                })
+              : `<div class="card share-card share-draft">
+                  <h3>${t("share.title")}</h3>
+                  <p class="muted small">${t("share.draft_hint")}</p>
+                  ${
+                    isOwner
+                      ? `<button class="btn btn-sm btn-primary btn-block" data-act="publish"
+                                 data-visibility="private">
+                           ${t("share.draft_cta")}
+                         </button>`
+                      : ""
+                  }
+                </div>`
+          }
           ${
             isOwner
               ? `<div class="card">
@@ -454,7 +482,9 @@ export async function renderQuizDetail({ id, query }) {
                   }
                   <div class="stack-sm">
                     ${
-                      status !== "public"
+                      // A draft already offers publication in the share card:
+                      // one button per action, or the page reads like two.
+                      isLive && status !== "public"
                         ? `<button class="btn btn-sm btn-primary" data-act="publish">${
                             state.user && (state.user.is_trusted || state.user.is_staff)
                               ? t("quiz.publish")
@@ -624,9 +654,13 @@ export async function renderQuizDetail({ id, query }) {
     if (action === "publish" || action === "retire") {
       button.disabled = true;
       try {
+        // « Publier pour partager » asks for a link, not for the catalogue: an
+        // untrusted author who asked for the catalogue would wait for a
+        // moderator before her own address opened.
+        const visibility = button.dataset.visibility === "private" ? "private" : "public";
         const result =
           action === "publish"
-            ? await api.post(`/api/v1/quizzes/${quiz.id}/publish`, { note: "" })
+            ? await api.post(`/api/v1/quizzes/${quiz.id}/publish`, { note: "", visibility })
             : await api.post(`/api/v1/quizzes/${quiz.id}/visibility`, { visibility: "private" });
         if (action === "publish" && result.requires_moderation) toast(t("editor.publish_pending"), "success");
         else toast(action === "publish" ? t("quiz.published") : t("quiz.retired"), "success");

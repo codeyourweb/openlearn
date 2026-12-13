@@ -1425,6 +1425,10 @@ pre code { background: none; padding: 0; }
 /* A share card in the aside: the QR code carries the page to a phone, the
    networks carry it out of the room. Nothing here loads a third-party script. */
 .share-card { display: grid; gap: .55rem; }
+/* A draft has no address to hand out: the card keeps the place and the
+   heading, so the author learns why, instead of a link nobody can open. */
+.share-draft { border: 1px dashed var(--border); background: var(--surface); }
+.share-draft p { margin: 0; }
 .share-qr {
   display: block;
   width: 148px;
