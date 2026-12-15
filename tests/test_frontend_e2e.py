@@ -4820,3 +4820,65 @@ def test_the_transcript_button_matches_the_instance_setting(browser):
         assert not [error for error in recorder.errors if "pageerror" in error], recorder.errors
     finally:
         context.close()
+
+def test_a_refused_publication_names_the_question_to_fix(browser):
+    """Publishing a paper with every answer ticked says which question is wrong.
+
+    Amandine's thirty-five question paper failed on "Value error, At least one
+    answer must be wrong." with no question number, so the only way to unblock
+    it by hand was to read the database. The refusal now names the question, and
+    the editor comes back to that card.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        email = f"e2e-key-{uuid.uuid4().hex[:10]}@example.com"
+        register_through_ui(page, email, "Cle de correction")
+        csrf = next(cookie["value"] for cookie in context.cookies() if cookie["name"] == "ol_csrf")
+        quiz = page.request.post(
+            f"{BASE_URL}/api/v1/quizzes",
+            data=json.dumps(
+                {
+                    "title": "Verification des connaissances periode 1",
+                    "description": "Deux questions, dont une cle impossible.",
+                    "mode": "qcm",
+                    "default_language": "fr",
+                    "questions": [
+                        {
+                            "text_html": "<p>Quelle est la capitale de la France ?</p>",
+                            "time_limit_seconds": 30,
+                            "points": 100,
+                            "options": [
+                                {"text": "Paris", "is_correct": True},
+                                {"text": "Lyon", "is_correct": False},
+                            ],
+                        },
+                        {
+                            "text_html": "<p>Quels sont les cles d'une seance engageante ?</p>",
+                            "time_limit_seconds": 30,
+                            "points": 100,
+                            "allow_multiple": True,
+                            "multiple": True,
+                            "options": [
+                                {"text": "Le rythme de la seance", "is_correct": True},
+                                {"text": "La progression logique", "is_correct": True},
+                                {"text": "Un dispositif balise", "is_correct": True},
+                            ],
+                        },
+                    ],
+                }
+            ),
+            headers={"X-CSRF-Token": csrf, "Content-Type": "application/json"},
+        ).json()
+
+        page.goto(f"{BASE_URL}/quizzes/{quiz['id']}/edit", wait_until="networkidle")
+        page.click('[data-tab="publish"]')
+        page.locator('[data-act="publish-private"]').click()
+
+        refusal = page.locator(".toast.error").first
+        expect(refusal).to_be_visible(timeout=15000)
+        expect(refusal).to_contain_text("Question 2")
+        # The editor is back on the content tab, on the card that has to change.
+        expect(page.locator('.question-editor[data-q="1"]')).to_be_in_viewport(timeout=10000)
+        assert not [error for error in recorder.errors if "pageerror" in error], recorder.errors
+    finally:
+        context.close()

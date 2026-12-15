@@ -1028,6 +1028,8 @@ export const es = {
   "editor.ai_translate_question_hint": "Completa los idiomas secundarios para esta pregunta y sus respuestas.",
   "editor.translations_inline": "Idiomas secundarios",
   "editor.publish_private": "Publicar de forma privada",
+  "editor.answer_key_all_correct": "Pregunta {n}: todas las respuestas son correctas; al menos una debe ser falsa.",
+  "editor.answer_key_no_correct": "Pregunta {n}: ninguna respuesta es correcta; marca la correcta.",
   "editor.publish_public": "Publicar de forma pública",
   "editor.publish_private_hint": "Privado: jugable y compartible mediante enlace, fuera del catálogo.",
   "editor.publish_public_hint": "Público: aparecerá en el catálogo una vez que un moderador apruebe esta versión.",

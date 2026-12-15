@@ -1106,6 +1106,8 @@ export const en = {
   "editor.ai_translate_question_hint": "Fills the secondary languages for this question and its answers.",
   "editor.translations_inline": "Secondary languages",
   "editor.publish_private": "Publish privately",
+  "editor.answer_key_all_correct": "Question {n}: every answer is correct — at least one must be wrong.",
+  "editor.answer_key_no_correct": "Question {n}: no answer is correct — tick the right one.",
   "editor.publish_public": "Publish publicly",
   "editor.publish_private_hint": "Private: playable and shareable by link, out of the catalogue.",
   "editor.publish_public_hint": "Public: listed in the catalogue once a moderator approves this version.",

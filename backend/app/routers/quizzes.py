@@ -8,6 +8,8 @@ endpoint. A quiz is only readable by someone else when it is published.
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import ValidationError
 from sqlalchemy import String, cast, delete, func, or_, select
@@ -1085,9 +1087,34 @@ def duplicate_quiz(quiz_id: int, user: User = Depends(require_user), db: OrmSess
 # ---------------------------------------------------------------------------
 # Publication workflow
 # ---------------------------------------------------------------------------
+def _answer_key_problem(payload: dict) -> dict | None:
+    """The first question whose answer key cannot be played, named.
+
+    A question needs at least one correct answer to mean anything, and at least
+    one wrong answer to discriminate. The check lives here rather than in the
+    request model so that it can say *which* question: an author with thirty-five
+    of them cannot act on "At least one answer must be wrong".
+    """
+    if payload.get("mode") == "poll":
+        return None
+    for index, question in enumerate(payload.get("questions") or []):
+        options = question.get("options") or []
+        correct = sum(1 for option in options if option.get("is_correct"))
+        title = re.sub(r"<[^>]+>", " ", str(question.get("text_html") or ""))
+        title = " ".join(title.split())[:120]
+        if correct == 0:
+            return {"code": "answer_key_no_correct", "question": index + 1, "title": title}
+        if correct == len(options):
+            return {"code": "answer_key_all_correct", "question": index + 1, "title": title}
+    return None
+
+
 def _validate_for_publication(quiz: Quiz) -> dict:
     """Freeze-check the working copy: what would be published must be valid."""
     payload = versions.snapshot_payload(quiz)
+    problem = _answer_key_problem(payload)
+    if problem is not None:
+        raise HTTPException(status_code=422, detail=problem)
     try:
         QuizIn.model_validate(payload)
     except ValidationError as error:

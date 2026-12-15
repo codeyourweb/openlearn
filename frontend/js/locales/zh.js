@@ -1028,6 +1028,8 @@ export const zh = {
   "editor.ai_translate_question_hint": "自动填充此问题及其答案的辅助语言版本。",
   "editor.translations_inline": "辅助语言",
   "editor.publish_private": "私密发布",
+  "editor.answer_key_all_correct": "第 {n} 题：所有选项都是正确的——至少需要一个错误选项。",
+  "editor.answer_key_no_correct": "第 {n} 题：没有正确选项——请勾选正确答案。",
   "editor.publish_public": "公开发布",
   "editor.publish_private_hint": "私密：可通过链接游玩和分享，但不出现在目录中。",
   "editor.publish_public_hint": "公开：经审核员批准后，将列入目录。",

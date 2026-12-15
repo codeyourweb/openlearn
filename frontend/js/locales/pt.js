@@ -1028,6 +1028,8 @@ export const pt = {
   "editor.ai_translate_question_hint": "Preenche as línguas secundárias desta pergunta e das suas respostas.",
   "editor.translations_inline": "Línguas secundárias",
   "editor.publish_private": "Publicar em privado",
+  "editor.answer_key_all_correct": "Pergunta {n}: todas as respostas estão corretas; pelo menos uma deve estar errada.",
+  "editor.answer_key_no_correct": "Pergunta {n}: nenhuma resposta está correta; marque a certa.",
   "editor.publish_public": "Publicar publicamente",
   "editor.publish_private_hint": "Privado: acessível e partilhável através de uma ligação, mas ausente do catálogo.",
   "editor.publish_public_hint": "Público: listado no catálogo depois de esta versão ser aprovada por um moderador.",

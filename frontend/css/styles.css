@@ -348,6 +348,7 @@ main:focus { outline: none; }
 
 /* ---------- Editor ---------- */
 .editor-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.question-editor.is-flagged { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent); }
 .question-editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 1rem; margin-bottom: 1rem; }
 .question-editor-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
 .q-index { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: #c4b5fd; display: grid; place-items: center; font-weight: 700; font-size: 0.85rem; flex: none; }

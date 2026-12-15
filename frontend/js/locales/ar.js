@@ -1028,6 +1028,8 @@ export const ar = {
   "editor.ai_translate_question_hint": "يملأ اللغات الثانوية لهذا السؤال وإجاباته.",
   "editor.translations_inline": "اللغات الثانوية",
   "editor.publish_private": "نشر بشكل خاص",
+  "editor.answer_key_all_correct": "السؤال {n}: كل الإجابات صحيحة — يجب أن تكون واحدة على الأقل خاطئة.",
+  "editor.answer_key_no_correct": "السؤال {n}: لا توجد إجابة صحيحة — حدّد الإجابة الصحيحة.",
   "editor.publish_public": "نشر بشكل عام",
   "editor.publish_private_hint": "خاص: متاح وقابل للمشاركة عبر رابط، لكنه غائب عن الكتالوج.",
   "editor.publish_public_hint": "عام: يُدرج في الكتالوج بعد اعتماد مشرف لهذه النسخة.",

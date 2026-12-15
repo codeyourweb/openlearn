@@ -421,6 +421,15 @@ export async function renderEditor({ id, mode, variant }) {
 
   };
 
+  /** Bring one question card into view, and mark it for a moment. */
+  const focusQuestion = (index) => {
+    const card = questionsHost && questionsHost.querySelector(`[data-q="${index}"]`);
+    if (!card) return;
+    card.classList.add("is-flagged");
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => card.classList.remove("is-flagged"), 2600);
+  };
+
   const paintSaveState = (state, detail = "") => {
     const flag = root.querySelector("#save-flag");
     if (!flag) return;
@@ -1412,7 +1421,15 @@ export async function renderEditor({ id, mode, variant }) {
         dirty = false;
         shell();
       } catch (error) {
-        toast(error.detail || t("common.error"), "error");
+        toast(explainError(error, t("common.error")), "error");
+        // A refused answer key names its question: show that card instead of
+        // leaving the author to count her thirty-five of them.
+        const detail = error && error.detail;
+        if (detail && typeof detail === "object" && detail.code && detail.question) {
+          tab = "content";
+          shell();
+          focusQuestion(detail.question - 1);
+        }
       } finally {
         button.disabled = false;
       }

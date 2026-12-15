@@ -440,12 +440,11 @@ class QuizIn(BaseModel):
                 for option in question.options:
                     option.is_correct = False
                 question.points = 0
-        else:
-            for question in self.questions:
-                if not any(option.is_correct for option in question.options):
-                    raise ValueError("Each question needs at least one correct answer.")
-                if all(option.is_correct for option in question.options):
-                    raise ValueError("At least one answer must be wrong.")
+        # The answer key itself is not checked here: a draft is a workshop, and
+        # blocking a save (or a copy) on an unfinished key left authors with a
+        # bare "At least one answer must be wrong" and no question number. The
+        # key is verified when the questionnaire becomes playable, by
+        # `routers.quizzes._answer_key_problem`, which names the question.
         return self
 
 

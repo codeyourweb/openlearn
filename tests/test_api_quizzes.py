@@ -120,11 +120,29 @@ def test_quiz_validation_rules(client):
     register_user(client)
     headers = csrf_headers(client)
 
+    # An unfinished answer key is a draft, not a malformed request: the refusal
+    # belongs to publication, where it can name the question (test_answer_key.py).
     no_correct = quiz_payload(questions=[question_payload(options=[("A", False), ("B", False)])])
-    assert client.post("/api/v1/quizzes", json=no_correct, headers=headers).status_code == 422
+    draft = client.post("/api/v1/quizzes", json=no_correct, headers=headers)
+    assert draft.status_code == 201
+    refused = client.post(
+        f"/api/v1/quizzes/{draft.json()['id']}/publish",
+        json={"note": "", "visibility": "private"},
+        headers=headers,
+    )
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "answer_key_no_correct"
 
     all_correct = quiz_payload(questions=[question_payload(options=[("A", True), ("B", True)])])
-    assert client.post("/api/v1/quizzes", json=all_correct, headers=headers).status_code == 422
+    draft = client.post("/api/v1/quizzes", json=all_correct, headers=headers)
+    assert draft.status_code == 201
+    refused = client.post(
+        f"/api/v1/quizzes/{draft.json()['id']}/publish",
+        json={"note": "", "visibility": "private"},
+        headers=headers,
+    )
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "answer_key_all_correct"
 
     too_few = quiz_payload(questions=[question_payload(options=[("A", True)])])
     assert client.post("/api/v1/quizzes", json=too_few, headers=headers).status_code == 422

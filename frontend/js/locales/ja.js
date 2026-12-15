@@ -1028,6 +1028,8 @@ export const ja = {
   "editor.ai_translate_question_hint": "この設問と回答の補助言語を自動的に入力します。",
   "editor.translations_inline": "補助言語",
   "editor.publish_private": "非公開で公開",
+  "editor.answer_key_all_correct": "質問{n}：すべての選択肢が正解です。少なくとも1つは不正解にしてください。",
+  "editor.answer_key_no_correct": "質問{n}：正解がありません。正しい選択肢を選んでください。",
   "editor.publish_public": "公開で公開",
   "editor.publish_private_hint": "非公開：リンクを知っている人のみプレイ・共有可能で、カタログには掲載されません。",
   "editor.publish_public_hint": "公開：モデレーターの承認後、カタログに掲載されます。",

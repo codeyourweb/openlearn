@@ -42,11 +42,19 @@ def test_a_poll_accepts_answers_without_any_answer_key(client):
 
 
 def test_a_scored_quiz_still_needs_one_correct_answer(client):
+    """The rule did not leave: it moved to publication, where it can be acted on."""
     register_user(client)
     payload = quiz_payload(questions=[question_payload("Q?", [("A", False), ("B", False)])])
     payload["mode"] = "qcm"
-    response = client.post("/api/v1/quizzes", json=payload, headers=csrf_headers(client))
+    draft = client.post("/api/v1/quizzes", json=payload, headers=csrf_headers(client))
+    assert draft.status_code == 201
+    response = client.post(
+        f"/api/v1/quizzes/{draft.json()['id']}/publish",
+        json={"note": "", "visibility": "private"},
+        headers=csrf_headers(client),
+    )
     assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "answer_key_no_correct"
 
 
 def test_playing_a_poll_never_scores(client):

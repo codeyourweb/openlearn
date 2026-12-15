@@ -1028,6 +1028,8 @@ export const ru = {
   "editor.ai_translate_question_hint": "Заполняет переводы этого вопроса и ответов к нему на дополнительные языки.",
   "editor.translations_inline": "Дополнительные языки",
   "editor.publish_private": "Опубликовать приватно",
+  "editor.answer_key_all_correct": "Вопрос {n}: все ответы верные — хотя бы один должен быть неверным.",
+  "editor.answer_key_no_correct": "Вопрос {n}: ни один ответ не верный — отметьте правильный.",
   "editor.publish_public": "Опубликовать открыто",
   "editor.publish_private_hint": "Приватно: доступно по ссылке, но отсутствует в общем каталоге.",
   "editor.publish_public_hint": "Открыто: появится в каталоге после одобрения этой версии модератором.",

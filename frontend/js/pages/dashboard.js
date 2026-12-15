@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { currentLanguage, t } from "../i18n.js";
 import { navigate } from "../router.js";
 import { isLoggedIn } from "../store.js";
+import { explainError } from "../errors.js";
 import { confirmDialog, escapeHtml, toast } from "../ui.js";
 
 export async function renderDashboard() {
@@ -121,7 +122,7 @@ export async function renderDashboard() {
         navigate(`/host/${code}`);
       } catch (error) {
         button.disabled = false;
-        toast(error.detail || t("common.error"), "error");
+        toast(explainError(error, t("common.error")), "error");
       }
       return;
     }
@@ -133,7 +134,7 @@ export async function renderDashboard() {
         navigate(`/quizzes/${copy.id}/edit`);
       } catch (error) {
         button.disabled = false;
-        toast(error.detail || t("common.error"), "error");
+        toast(explainError(error, t("common.error")), "error");
       }
       return;
     }
@@ -149,7 +150,7 @@ export async function renderDashboard() {
         toast(t("dash.deleted"), "success");
         navigate("/dashboard", { replace: true });
       } catch (error) {
-        toast(error.detail || t("common.error"), "error");
+        toast(explainError(error, t("common.error")), "error");
       }
     }
   });

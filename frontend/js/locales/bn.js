@@ -1028,6 +1028,8 @@ export const bn = {
   "editor.ai_translate_question_hint": "এই প্রশ্ন ও তার উত্তরগুলোর জন্য দ্বিতীয় ভাষাগুলো পূরণ করে।",
   "editor.translations_inline": "দ্বিতীয় ভাষা",
   "editor.publish_private": "ব্যক্তিগতভাবে প্রকাশ করুন",
+  "editor.answer_key_all_correct": "প্রশ্ন {n}: সব উত্তর সঠিক — অন্তত একটি ভুল থাকতে হবে।",
+  "editor.answer_key_no_correct": "প্রশ্ন {n}: কোনো উত্তর সঠিক নয় — সঠিকটি বেছে নিন।",
   "editor.publish_public": "সর্বজনীনভাবে প্রকাশ করুন",
   "editor.publish_private_hint": "ব্যক্তিগত: লিংক দিয়ে প্রবেশ ও শেয়ারযোগ্য, কিন্তু ক্যাটালগে নেই।",
   "editor.publish_public_hint": "সর্বজনীন: একজন মডারেটর এই সংস্করণ অনুমোদন করার পর ক্যাটালগে তালিকাভুক্ত হয়।",

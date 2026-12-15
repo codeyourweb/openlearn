@@ -17,5 +17,17 @@ export function explainError(error, fallback = "") {
     if (seconds > 0) return t("error.rate_limited_wait", { n: seconds });
     return t("error.rate_limited");
   }
-  return error.detail || fallback;
+  // A refusal can name the question it is about (an answer key nobody can
+  // play): the sentence then belongs to the interface, not to the API.
+  const detail = error.detail;
+  if (detail && typeof detail === "object" && detail.code) {
+    if (detail.code === "answer_key_all_correct") {
+      return t("editor.answer_key_all_correct", { n: detail.question });
+    }
+    if (detail.code === "answer_key_no_correct") {
+      return t("editor.answer_key_no_correct", { n: detail.question });
+    }
+    return detail.message || fallback;
+  }
+  return detail || fallback;
 }

@@ -1028,6 +1028,8 @@ export const hi = {
   "editor.ai_translate_question_hint": "इस प्रश्न और इसके उत्तरों के लिए द्वितीयक भाषाएँ भरता है।",
   "editor.translations_inline": "द्वितीयक भाषाएँ",
   "editor.publish_private": "निजी रूप से प्रकाशित करें",
+  "editor.answer_key_all_correct": "प्रश्न {n}: सभी उत्तर सही हैं — कम से कम एक गलत होना चाहिए।",
+  "editor.answer_key_no_correct": "प्रश्न {n}: कोई उत्तर सही नहीं है — सही उत्तर चुनें।",
   "editor.publish_public": "सार्वजनिक रूप से प्रकाशित करें",
   "editor.publish_private_hint": "निजी: लिंक से उपलब्ध और साझा करने योग्य, लेकिन सूची में नहीं।",
   "editor.publish_public_hint": "सार्वजनिक: मॉडरेटर द्वारा इस संस्करण की स्वीकृति के बाद सूची में सूचीबद्ध।",

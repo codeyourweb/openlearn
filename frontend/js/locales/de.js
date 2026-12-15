@@ -1028,6 +1028,8 @@ export const de = {
   "editor.ai_translate_question_hint": "Füllt die Zweitsprachen für diese Frage und die dazugehörigen Antworten aus.",
   "editor.translations_inline": "Zweitsprachen",
   "editor.publish_private": "Privat veröffentlichen",
+  "editor.answer_key_all_correct": "Frage {n}: Alle Antworten sind richtig – mindestens eine muss falsch sein.",
+  "editor.answer_key_no_correct": "Frage {n}: Keine Antwort ist richtig – markieren Sie die richtige.",
   "editor.publish_public": "Öffentlich veröffentlichen",
   "editor.publish_private_hint": "Privat: Spielbar und per Link teilbar, jedoch nicht im Katalog aufgeführt.",
   "editor.publish_public_hint": "Öffentlich: Im Katalog gelistet, sobald ein Moderator diese Version freigibt.",
