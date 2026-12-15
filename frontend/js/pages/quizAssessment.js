@@ -8,7 +8,7 @@
  */
 
 import { api } from "../api.js";
-import { t } from "../i18n.js";
+import { currentLanguage, t } from "../i18n.js";
 import { escapeHtml, formatDate, toast } from "../ui.js";
 
 const LIMITS = [0, 1, 2, 3, 5];
@@ -153,6 +153,7 @@ export function bindAssessment(root, quiz) {
       body.innerHTML = `<p class="muted small">${escapeHtml(t("results.empty"))}</p>`;
       return;
     }
+    const lang = currentLanguage();
     body.innerHTML = `
       <table class="assess-table">
         <thead>
@@ -198,7 +199,18 @@ export function bindAssessment(root, quiz) {
             )
             .join("")}
         </tbody>
-      </table>`;
+      </table>
+      <div class="assess-export">
+        <p class="muted small">${escapeHtml(t("results.export_hint"))}</p>
+        <div class="row">
+          <a class="btn btn-sm" href="/api/v1/quizzes/${quiz.id}/attempts.csv?lang=${encodeURIComponent(
+            lang,
+          )}" download>${escapeHtml(t("results.export_csv"))}</a>
+          <a class="btn btn-sm" href="/api/v1/quizzes/${quiz.id}/attempts.pdf?lang=${encodeURIComponent(
+            lang,
+          )}" download>${escapeHtml(t("results.export_pdf"))}</a>
+        </div>
+      </div>`;
 
     body.querySelectorAll("[data-grant]").forEach((button) => {
       button.addEventListener("click", async () => {

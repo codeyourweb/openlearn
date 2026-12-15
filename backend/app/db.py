@@ -47,7 +47,12 @@ def get_db() -> Iterator[Session]:
 
 def init_db() -> None:
     from . import models  # noqa: F401  (register mappers)
-    from .migrate import add_missing_columns, backfill_publication, purge_orphans
+    from .migrate import (
+        add_missing_columns,
+        backfill_publication,
+        purge_orphans,
+        repair_multiple_answer_flags,
+    )
 
     Base.metadata.create_all(bind=engine)
     if settings.is_sqlite:
@@ -55,3 +60,6 @@ def init_db() -> None:
         add_missing_columns(engine)
         backfill_publication(engine)
         purge_orphans(engine)
+    # Data rather than schema, and the same statement on every engine: a
+    # question that stores several correct answers is a multiple-answer one.
+    repair_multiple_answer_flags(engine)

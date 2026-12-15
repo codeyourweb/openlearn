@@ -75,7 +75,12 @@ function toModel(quiz) {
       image_framing: question.image_framing || null,
       time_limit_seconds: question.time_limit_seconds,
       points: question.points || 100,
-      multiple: Boolean(question.allow_multiple ?? question.multiple_answers),
+      // Trust the answer key, not just the flag: a question holding several
+      // correct options is a multiple-answer question, whatever the flag says.
+      // Reading it as single-choice would collapse it on the next save.
+      multiple:
+        Boolean(question.allow_multiple ?? question.multiple_answers) ||
+        question.options.filter((option) => option.is_correct).length > 1,
       options: question.options.map((option) => ({
         text: option.text,
         is_correct: Boolean(option.is_correct),
@@ -204,7 +209,7 @@ function questionCard(question, index, model) {
                  </label>`
               : `<label class="checkbox">
                    <input type="checkbox" data-field="multiple" ${question.multiple ? "checked" : ""} />
-                   ${t("play.multi_hint")}
+                   ${t("editor.allow_multiple")}
                  </label>`
         }
         <div class="spacer"></div>
@@ -302,7 +307,10 @@ function payloadFrom(model) {
       image_path: question.image_path,
       time_limit_seconds: question.time_limit_seconds,
       points: model.mode === "poll" ? 0 : question.points,
-      allow_multiple: model.mode === "poll" ? Boolean(question.multiple) : false,
+      // In a quiz the flag says « several answers are correct »; in a poll it
+      // says « the voter may pick several ». Both must reach the server: it was
+      // hard-coded to false for quizzes, so ticking the box changed nothing.
+      allow_multiple: Boolean(question.multiple),
       options: question.options.map((option, optionIndex) => ({
         // Swipe cards are positional: option 0 is "yes" (swipe right), option 1
         // is "no", so the player maps a gesture to a fixed answer.
@@ -1463,6 +1471,21 @@ export async function renderEditor({ id, mode, variant }) {
 
   root.addEventListener("input", (event) => {
     if (event.target.closest(".question-editor") || event.target.closest(".card")) markDirty();
+  });
+
+  // « Several answers are correct » decides how the markers behave, so the card
+  // must be told at once. Until the next save, the model still said
+  // single-choice and the next click on a marker wiped the first right answer.
+  root.addEventListener("change", (event) => {
+    const box = event.target.closest('[data-field="multiple"]');
+    if (!box) return;
+    const card = box.closest(".question-editor");
+    const index = card ? Number(card.dataset.q) : -1;
+    const question = model.questions[index];
+    if (!question) return;
+    syncFromDom();
+    card.outerHTML = questionCard(question, index, model);
+    markDirty();
   });
 
   // Last chance to keep the work: flush the working copy when the tab goes away.

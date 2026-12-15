@@ -364,6 +364,10 @@ def normalise_generated_quiz(data: dict, *, mode: str, fallback_title: str) -> d
                 "image_path": None,
                 "time_limit_seconds": max(5, min(300, time_limit)),
                 "points": max(10, min(1000, points)),
+                # The model sometimes marks more than one option as correct.
+                # Saying so is what keeps them: without the flag the editor
+                # reads the question as single-choice and drops the extras.
+                "allow_multiple": sum(1 for option in options if option["is_correct"]) > 1,
                 "options": options,
             }
         )

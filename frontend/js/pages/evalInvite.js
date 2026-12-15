@@ -10,8 +10,8 @@
 import { api } from "../api.js";
 import { t, tp } from "../i18n.js";
 import { navigate } from "../router.js";
-import { isLoggedIn } from "../store.js";
-import { escapeHtml, toast } from "../ui.js";
+import { isLoggedIn, state } from "../store.js";
+import { askNicknameDialog, escapeHtml, toast } from "../ui.js";
 
 export function renderEvalInvite({ token }) {
   const root = document.createElement("section");
@@ -19,10 +19,16 @@ export function renderEvalInvite({ token }) {
   root.innerHTML = `<p class="muted">…</p>`;
 
   const start = async (button) => {
+    // The name typed here is what the author reads in the result book, months
+    // after the run: it is asked before the session exists, and a dismissal
+    // starts nothing.
+    const nickname = await askNicknameDialog({ value: state.user ? state.user.display_name : "" });
+    if (nickname === null) return;
     button.disabled = true;
     try {
       const result = await api.post(`/api/v1/eval/${encodeURIComponent(token)}/sessions`, {
         mode: "solo",
+        nickname,
       });
       const code = result.session.code;
       if (result.participant) {

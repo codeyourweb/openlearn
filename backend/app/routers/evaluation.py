@@ -17,12 +17,16 @@ played in a room and later retried from the link is counted once per attempt.
 
 from __future__ import annotations
 
+import re
 import secrets
+import unicodedata
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as OrmSession
 
+from .. import results_export
 from ..db import get_db
 from ..deps import enforce_rate_limit, external_base_url, get_optional_user, require_user, verify_csrf
 from ..evaluation import (
@@ -70,6 +74,46 @@ def _user_label(user: User | None, nickname: str) -> str:
     if user is None:
         return nickname
     return user.display_name or user.email
+
+
+def _attempt_rows(db: OrmSession, quiz: Quiz, limit: int = 2000) -> list[dict]:
+    """Every attempt, flat — the shape an export needs.
+
+    The screen groups attempts by candidate; a file does not, it lists them one
+    per line with the name each participant chose.
+    """
+    rows = db.execute(
+        select(GameSession, Participant, User)
+        .join(Participant, Participant.session_id == GameSession.id)
+        .outerjoin(User, User.id == Participant.user_id)
+        .where(
+            GameSession.quiz_id == quiz.id,
+            or_(Participant.is_host.is_(False), GameSession.is_solo.is_(True)),
+        )
+        .order_by(GameSession.created_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "candidate": _user_label(owner, participant.nickname),
+            "nickname": participant.nickname,
+            "email": owner.email if owner else "",
+            "mode": "solo" if session.is_solo else "live",
+            "started_at": session.started_at or session.created_at,
+            "finished_at": session.finished_at,
+            "score": participant.score,
+            "max_score": _max_score(db, session),
+            "answered": _answered(db, participant.id),
+        }
+        for session, participant, owner in rows
+    ]
+
+
+def _download_name(quiz: Quiz, extension: str) -> str:
+    """A file name a reader recognises, on any file system."""
+    folded = unicodedata.normalize("NFKD", quiz.title or "quiz").encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", folded).strip("-").lower()[:60] or "quiz"
+    return f"resultats-{slug}-{date.today().isoformat()}.{extension}"
 
 
 # ---------------------------------------------------------------------------
@@ -267,6 +311,47 @@ def list_attempts(
         "candidates": candidates,
         "attempts": attempts,
     }
+
+
+@router.get("/quizzes/{quiz_id}/attempts.csv", summary="Download every attempt as a CSV sheet")
+def download_attempts_csv(
+    quiz_id: int,
+    lang: str = "en",
+    db: OrmSession = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    quiz = _owner_quiz(db, quiz_id, user)
+    payload = results_export.attempts_csv(
+        quiz_title=quiz.title,
+        attempts=_attempt_rows(db, quiz),
+        language=lang,
+    )
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "csv")}"'},
+    )
+
+
+@router.get("/quizzes/{quiz_id}/attempts.pdf", summary="Download every attempt as a printable PDF")
+def download_attempts_pdf(
+    quiz_id: int,
+    lang: str = "en",
+    db: OrmSession = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    quiz = _owner_quiz(db, quiz_id, user)
+    payload = results_export.attempts_pdf(
+        quiz_title=quiz.title,
+        attempts=_attempt_rows(db, quiz),
+        language=lang,
+        footer="OpenLearn",
+    )
+    return Response(
+        content=payload,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "pdf")}"'},
+    )
 
 
 @router.get("/quizzes/{quiz_id}/attempts/{participant_id}", summary="One attempt, question by question")

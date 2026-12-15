@@ -181,6 +181,19 @@ def register_through_ui(page, email: str, name: str = "E2E User") -> None:
         raise
 
 
+def start_solo(page, nickname: str = "Solo Tester") -> None:
+    """Start a deferred run through the product's own door.
+
+    Since a solo run is filed under a name the author reads later, the page
+    asks for it first: clicking "play solo" opens the dialog, not the game.
+    """
+    page.locator('button[data-act="solo"]').first.click()
+    field = page.locator("#nickname-input")
+    expect(field).to_be_visible(timeout=15000)
+    field.fill(nickname)
+    page.keyboard.press("Enter")
+
+
 def create_quiz_through_editor(page, title: str) -> int:
     # /quizzes/new picks the format, /quizzes/new/qcm the method, then the editor.
     page.goto(f"{BASE_URL}/quizzes/new/qcm/manual", wait_until="networkidle")
@@ -403,7 +416,7 @@ def test_changing_language_mid_run_repaints_the_question(browser):
         # Started from the page, like a player would: the run's participant token
         # lives in the browser's storage, not in the API response.
         page.goto(f"{BASE_URL}/quizzes/{quiz['id']}", wait_until="networkidle")
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         expect(page).to_have_url(re.compile(r".*/play/[A-Z0-9]+$"), timeout=15000)
         expect(page.locator(".question-card")).to_be_visible(timeout=15000)
         question = page.locator(".question-text").first
@@ -431,7 +444,7 @@ def test_register_create_and_play_solo(browser):
         quiz_id = create_quiz_through_editor(page, "Capital cities quiz")
 
         page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         expect(page).to_have_url(re.compile(r".*/play/[A-Z0-9]+$"), timeout=15000)
         expect(page.locator(".question-card")).to_be_visible(timeout=15000)
         expect(page.locator(".options-grid")).to_be_visible()
@@ -458,6 +471,61 @@ def test_register_create_and_play_solo(browser):
         context.close()
 
 
+def test_a_solo_run_asks_for_a_name_and_files_the_result_book(browser):
+    """The name a deferred run is filed under is chosen before the run exists.
+
+    The author reads it in the result book weeks later, next to the score, so
+    the page asks for it — and offers the two files that keep that book:
+    a CSV sheet and a printable PDF.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        email = f"named-{uuid.uuid4().hex[:10]}@example.org"
+        register_through_ui(page, email, "Camille Régnier")
+        quiz_id = create_quiz_through_editor(page, "Période 1 AE/BP2")
+
+        page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
+        page.locator('button[data-act="solo"]').first.click()
+
+        dialog = page.locator('.modal[role="dialog"]')
+        expect(dialog).to_be_visible(timeout=15000)
+        field = page.locator("#nickname-input")
+        expect(field).to_be_focused()
+        # The suggested name is the account's, ready to be replaced by a pseudo.
+        assert field.input_value() == "Camille Régnier"
+
+        # A dismissal starts nothing at all.
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden(timeout=5000)
+        expect(page).to_have_url(re.compile(r".*/quizzes/\d+$"))
+
+        page.locator('button[data-act="solo"]').first.click()
+        page.locator("#nickname-input").fill("Cam-R")
+        page.locator("#nickname-input").press("Enter")
+        expect(page).to_have_url(re.compile(r".*/play/[A-Z0-9]+$"), timeout=20000)
+
+        # The book keeps both names: the account, and the pseudo she chose.
+        sheet = context.request.get(f"{BASE_URL}/api/v1/quizzes/{quiz_id}/attempts.csv?lang=fr")
+        assert sheet.status == 200, sheet.text()
+        assert "Camille Régnier (Cam-R)" in sheet.text()
+
+        page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
+        export = page.locator(".assess-export")
+        expect(export).to_be_visible(timeout=15000)
+        csv_link = export.locator('a[href*="attempts.csv"]')
+        pdf_link = export.locator('a[href*="attempts.pdf"]')
+        expect(csv_link).to_have_count(1)
+        expect(pdf_link).to_have_count(1)
+
+        document = context.request.get(f"{BASE_URL}/api/v1/quizzes/{quiz_id}/attempts.pdf?lang=fr")
+        assert document.status == 200, document.text()
+        assert document.headers["content-type"] == "application/pdf"
+        assert document.body().startswith(b"%PDF-")
+        assert recorder.errors == [], f"frontend errors: {recorder.errors}"
+    finally:
+        context.close()
+
+
 def test_the_report_pill_keeps_out_of_the_way_on_a_phone(browser):
     """On a phone the footer link reports; the floating pill would sit on controls."""
     context, page, recorder = new_page(browser, (390, 844))
@@ -469,7 +537,7 @@ def test_the_report_pill_keeps_out_of_the_way_on_a_phone(browser):
         expect(page.locator("#report-problem-floating")).to_be_hidden()
         expect(page.locator("footer a[data-report]")).to_be_visible()
 
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         expect(page).to_have_url(re.compile(r".*/play/[A-Z0-9]+$"), timeout=15000)
         expect(page.locator(".question-card")).to_be_visible(timeout=15000)
         expect(page.locator('[data-act="submit"]')).to_be_visible()
@@ -486,7 +554,7 @@ def test_the_report_pill_stays_clear_of_the_column_on_a_wide_screen(browser):
         register_through_ui(page, email, "Pill Tester")
         quiz_id = create_quiz_through_editor(page, "Fleuves de France")
         page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         expect(page.locator('[data-act="submit"]')).to_be_visible(timeout=15000)
 
         pill = page.locator("#report-problem-floating")
@@ -678,7 +746,7 @@ def test_swipe_deck_answers_with_a_drag(browser):
         quiz_url = re.sub(r"/edit$", "", page.url)
 
         page.goto(quiz_url, wait_until="networkidle")
-        page.click('button[data-act="solo"]')
+        start_solo(page)
         page.wait_for_selector("[data-swipe-card]", timeout=15000)
 
         # A single card carrying the statement, not a yes/no grid of two cards.
@@ -1165,7 +1233,7 @@ def test_format_chooser_offers_four_cards_and_a_method_step_before_the_editor(br
 
         # The created quiz really is a swipe deck.
         page.goto(f"{BASE_URL}/quizzes/{swipe_id}", wait_until="networkidle")
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         expect(page.locator("[data-swipe-card]")).to_be_visible(timeout=15000)
 
         # Adventure hands over to the story editor.
@@ -1386,7 +1454,7 @@ def test_a_poll_is_published_privately_and_answered_without_any_score(browser):
         assert "Which channel do you prefer?" not in titles
 
         page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
-        page.locator('button[data-act="solo"]').first.click()
+        start_solo(page)
         page.wait_for_url(re.compile(r".*/play/.*"), timeout=20000)
         page.locator(".option-btn").first.click()
         page.locator('[data-act="submit"]').click()
@@ -1430,7 +1498,7 @@ def test_an_untimed_quiz_never_opens_as_expired(browser):
         quiz_id = int(re.search(r"/quizzes/(\d+)/edit$", page.url).group(1))
 
         page.goto(f"{BASE_URL}/quizzes/{quiz_id}", wait_until="networkidle")
-        page.locator('[data-act="solo"], [data-act="play-solo"], a[href$="/play"]').first.click()
+        start_solo(page)
         page.wait_for_timeout(2200)
         expect(page.locator(".timer-off")).to_be_visible(timeout=15000)
         expect(page.locator("#time-notice")).to_be_hidden(timeout=5000)
@@ -3904,6 +3972,41 @@ def test_the_editor_previews_the_draft_without_publishing_it(browser):
         detail = api.get(f"{BASE_URL}/api/v1/quizzes/{quiz['id']}").json()
         assert detail["status"] == "draft", detail.get("status")
         assert not detail.get("versions"), "a preview must not create a version"
+        assert not [error for error in recorder.errors if "pageerror" in error], recorder.errors
+    finally:
+        context.close()
+
+
+def test_a_multiple_answer_question_survives_a_second_save(browser):
+    """The pair of correct answers must outlive a save the author did not touch.
+
+    A question written with two correct answers used to come back as a
+    single-choice question: the editor read `allow_multiple` alone, saw false,
+    and on the next save kept only the first correct option. Opening the editor
+    to fix a typo elsewhere cost the answer key.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        register_through_ui(
+            page, f"multianswer-{uuid.uuid4().hex[:10]}@example.org", "Multi Author"
+        )
+        quiz_id = create_quiz_through_editor(page, "Deux bonnes réponses")
+
+        api = context.request
+        built = api.get(f"{BASE_URL}/api/v1/quizzes/{quiz_id}").json()["questions"][1]
+        assert built["allow_multiple"] is True, "the switch was not stored"
+        assert sum(1 for option in built["options"] if option["is_correct"]) == 2
+
+        # Reopen and save without touching the question.
+        page.goto(f"{BASE_URL}/quizzes/{quiz_id}/edit", wait_until="networkidle")
+        switch = page.locator(".question-editor").nth(1).locator('input[data-field="multiple"]')
+        expect(switch).to_be_checked(timeout=15000)
+        page.click("#save-quiz")
+        expect(page.locator(".toast.success").first).to_be_visible(timeout=15000)
+
+        saved = api.get(f"{BASE_URL}/api/v1/quizzes/{quiz_id}").json()["questions"][1]
+        assert saved["allow_multiple"] is True
+        assert sum(1 for option in saved["options"] if option["is_correct"]) == 2, saved["options"]
         assert not [error for error in recorder.errors if "pageerror" in error], recorder.errors
     finally:
         context.close()

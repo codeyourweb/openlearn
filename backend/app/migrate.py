@@ -196,3 +196,28 @@ def purge_orphans(engine: Engine) -> None:
                 logger.debug("Orphan purge skipped: %s (%s)", statement, error)
     if removed:
         logger.warning("Removed %s orphan rows left by an earlier delete.", removed)
+
+
+def repair_multiple_answer_flags(engine: Engine) -> int:
+    """Turn the flag back on wherever a question stores several correct answers.
+
+    An earlier build wrote the answer key but not ``allow_multiple`` whenever a
+    question had more than one correct option: the editor then read it as a
+    single-choice question and could never show — or keep — the other answers.
+    The stored options are the proof of what the author meant, so the flag is
+    derived from them. Idempotent; returns the number of questions repaired.
+    """
+    with engine.begin() as connection:
+        result = connection.execute(
+            text(
+                "UPDATE questions SET allow_multiple = 1 "
+                "WHERE allow_multiple = 0 AND id IN ("
+                "  SELECT question_id FROM options WHERE is_correct = 1 "
+                "  GROUP BY question_id HAVING COUNT(*) > 1"
+                ")"
+            )
+        )
+        repaired = result.rowcount or 0
+    if repaired:
+        logger.warning("Restored the multiple-answer flag on %s question(s).", repaired)
+    return repaired

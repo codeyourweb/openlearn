@@ -11,7 +11,7 @@ import { currentLanguage, languageLabel, t, tp } from "../i18n.js";
 import { navigate } from "../router.js";
 import { isLoggedIn, state } from "../store.js";
 import { flagStrip } from "../flags.js";
-import { confirmDialog, escapeHtml, formatDate, toast } from "../ui.js";
+import { askNicknameDialog, confirmDialog, escapeHtml, formatDate, toast } from "../ui.js";
 import { setPageSeo, titleSlug } from "../seo.js";
 import { assessmentSection, bindAssessment } from "./quizAssessment.js";
 import { placeShare, shareCard, wireShare } from "../share.js";
@@ -582,12 +582,20 @@ export async function renderQuizDetail({ id, query }) {
   };
 
   const startSession = async (mode, button, playAsHost = false) => {
+    // A deferred run is filed under a name the author will read in her result
+    // book; asking here is the only moment the participant can choose it.
+    let nickname = null;
+    if (mode === "solo") {
+      nickname = await askNicknameDialog({ value: state.user ? state.user.display_name : "" });
+      if (nickname === null) return;
+    }
     button.disabled = true;
     try {
       const result = await api.post(`/api/v1/quizzes/${quiz.id}/sessions`, {
         mode,
         language: currentLanguage(),
         play_as_host: playAsHost,
+        ...(nickname ? { nickname } : {}),
       });
       const code = result.session.code;
       localStorage.setItem(`ol_ht_${code}`, result.host_token);

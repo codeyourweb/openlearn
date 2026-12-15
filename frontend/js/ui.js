@@ -184,6 +184,103 @@ export function confirmDialog(title, message, confirmLabel = "Confirm") {
 }
 
 /**
+ * Ask for the name a solo run will be filed under.
+ *
+ * A deferred run is read in a result book, not in a room: the name typed here
+ * is what the author sees next to the score weeks later. It is therefore asked
+ * before the session exists, and cancelling creates nothing at all.
+ *
+ * Resolves with the trimmed name, or `null` when the dialog is dismissed.
+ */
+export function askNicknameDialog({
+  title = t("quiz.nickname_title"),
+  hint = t("quiz.nickname_hint"),
+  label = t("quiz.nickname_label"),
+  confirmLabel = t("quiz.nickname_start"),
+  value = "",
+} = {}) {
+  return new Promise((resolve) => {
+    const root = document.getElementById("modal-root");
+    const previous = document.activeElement;
+    root.innerHTML = `
+      <div class="modal-backdrop" role="presentation">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+             aria-describedby="modal-desc" tabindex="-1">
+          <h3 id="modal-title">${escapeHtml(title)}</h3>
+          <p class="muted" id="modal-desc">${escapeHtml(hint)}</p>
+          <label class="field" for="nickname-input">
+            <span>${escapeHtml(label)}</span>
+            <input id="nickname-input" name="nickname" type="text" maxlength="30"
+                   autocomplete="nickname" enterkeyhint="go" value="${escapeHtml(value)}">
+          </label>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" data-action="cancel">${escapeHtml(t("action.cancel"))}</button>
+            <button class="btn btn-primary" data-action="confirm">${escapeHtml(confirmLabel)}</button>
+          </div>
+        </div>
+      </div>`;
+    const modal = root.querySelector(".modal");
+    const input = root.querySelector("#nickname-input");
+    const confirm = root.querySelector('[data-action="confirm"]');
+    const close = (result) => {
+      root.innerHTML = "";
+      document.removeEventListener("keydown", onKey, true);
+      if (previous && typeof previous.focus === "function" && document.contains(previous)) {
+        previous.focus();
+      }
+      resolve(result);
+    };
+    const submit = () => {
+      const name = input.value.trim();
+      if (!name) {
+        input.focus();
+        return;
+      }
+      close(name);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = Array.from(modal.querySelectorAll("button, [href], input, select, textarea"));
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    root.querySelector('[data-action="cancel"]').addEventListener("click", () => close(null));
+    confirm.addEventListener("click", submit);
+    input.addEventListener("input", () => {
+      confirm.disabled = !input.value.trim();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        submit();
+      }
+    });
+    root.querySelector(".modal-backdrop").addEventListener("click", (event) => {
+      if (event.target.classList.contains("modal-backdrop")) close(null);
+    });
+    confirm.disabled = !input.value.trim();
+    // The field is the reason the dialog exists: it takes the focus, with the
+    // suggested name already selected so one keystroke replaces it.
+    input.focus();
+    input.select();
+  });
+}
+
+/**
  * Copy text, with a fallback for insecure origins.
  *
  * `navigator.clipboard` only exists in a secure context, so a plain-HTTP

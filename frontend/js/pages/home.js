@@ -6,9 +6,9 @@ import { api } from "../api.js";
 import { flagStrip } from "../flags.js";
 import { LANGUAGES, currentLanguage, t } from "../i18n.js";
 import { navigate } from "../router.js";
-import { isLoggedIn } from "../store.js";
+import { isLoggedIn, state } from "../store.js";
 import { titleSlug } from "../seo.js";
-import { escapeHtml, toast } from "../ui.js";
+import { askNicknameDialog, escapeHtml, toast } from "../ui.js";
 
 const PAGE_SIZE = 10;
 
@@ -83,21 +83,33 @@ function _bindPlayActions(container) {
       navigate(`/adventures/${id}/play`);
       return;
     }
-    api
-      .post(`/api/v1/quizzes/${id}/sessions`, { mode: "solo", language: currentLanguage() })
-      .then((result) => {
-        const code = result.session.code;
-        localStorage.setItem(`ol_ht_${code}`, result.host_token);
-        if (result.participant) {
-          localStorage.setItem(`ol_pt_${code}`, result.participant.token);
-          localStorage.setItem(`ol_pid_${code}`, String(result.participant.id));
-        }
-        navigate(`/play/${code}`);
-      })
-      .catch((error) => {
+    // Same question as on the questionnaire page: a solo run is filed under the
+    // name the author will read later.
+    askNicknameDialog({ value: state.user ? state.user.display_name : "" }).then((nickname) => {
+      if (nickname === null) {
         button.disabled = false;
-        toast(error.detail || t("common.error"), "error");
-      });
+        return;
+      }
+      api
+        .post(`/api/v1/quizzes/${id}/sessions`, {
+          mode: "solo",
+          language: currentLanguage(),
+          nickname,
+        })
+        .then((result) => {
+          const code = result.session.code;
+          localStorage.setItem(`ol_ht_${code}`, result.host_token);
+          if (result.participant) {
+            localStorage.setItem(`ol_pt_${code}`, result.participant.token);
+            localStorage.setItem(`ol_pid_${code}`, String(result.participant.id));
+          }
+          navigate(`/play/${code}`);
+        })
+        .catch((error) => {
+          button.disabled = false;
+          toast(error.detail || t("common.error"), "error");
+        });
+    });
   });
 }
 

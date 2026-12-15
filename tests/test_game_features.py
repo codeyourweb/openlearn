@@ -251,6 +251,66 @@ def test_purging_orphans_removes_children_of_a_missing_parent(client, tmp_path):
         assert [row[0] for row in connection.execute(text("select id from options"))] == [1]
 
 
+def test_a_question_holding_two_correct_answers_is_repaired_at_boot(tmp_path):
+    """The flag follows the answer key, on any database that lost it.
+
+    Questions written by an earlier build kept both correct options but lost
+    ``allow_multiple``: the editor then read them as single-choice and could
+    never show the second answer again. The stored options are the proof, so
+    the boot repair derives the flag from them.
+    """
+    from sqlalchemy import create_engine
+
+    from app.migrate import repair_multiple_answer_flags
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'multi.db'}")
+    with engine.begin() as connection:
+        connection.execute(
+            text("create table questions (id integer primary key, allow_multiple boolean not null default 0)")
+        )
+        connection.execute(
+            text(
+                "create table options (id integer primary key, question_id integer, "
+                "is_correct boolean not null default 0)"
+            )
+        )
+        connection.execute(text("insert into questions (id, allow_multiple) values (1, 0), (2, 0), (3, 0), (4, 1)"))
+        # Question 1: two correct answers, flag lost. 2: one correct. 3: none.
+        # 4: already flagged.
+        connection.execute(
+            text(
+                "insert into options (id, question_id, is_correct) values "
+                "(1, 1, 1), (2, 1, 1), (3, 1, 0), "
+                "(4, 2, 1), (5, 2, 0), "
+                "(6, 3, 0), (7, 3, 0), "
+                "(8, 4, 1), (9, 4, 1)"
+            )
+        )
+
+    assert repair_multiple_answer_flags(engine) == 1
+    with engine.begin() as connection:
+        flags = dict(connection.execute(text("select id, allow_multiple from questions")).all())
+    assert flags == {1: 1, 2: 0, 3: 0, 4: 1}
+    # Idempotent: a second boot changes nothing and says so.
+    assert repair_multiple_answer_flags(engine) == 0
+
+
+def test_saving_two_correct_answers_turns_the_question_into_a_multiple_choice(client):
+    """A client that forgets the flag cannot strip the answer key."""
+    register_user(client)
+    payload = quiz_payload("Multi", questions=[question_payload("Quelles allures ?")])
+    payload["questions"][0]["options"] = [
+        {"text": "Le pas", "is_correct": True},
+        {"text": "Le trot", "is_correct": True},
+        {"text": "Le saut", "is_correct": False},
+    ]
+    payload["questions"][0]["allow_multiple"] = False
+    created = create_quiz(client, payload)
+    question = created["questions"][0]
+    assert question["allow_multiple"] is True
+    assert [option["is_correct"] for option in question["options"]] == [True, True, False]
+
+
 # ---------------------------------------------------------------------------
 # Quiz timers
 # ---------------------------------------------------------------------------

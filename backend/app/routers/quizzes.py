@@ -559,7 +559,12 @@ def _apply_quiz(db: OrmSession, quiz: Quiz, payload: QuizIn) -> Quiz:
             image_framing=normalize_framing(_framing_of(question_in)),
             time_limit_seconds=question_in.time_limit_seconds,
             points=0 if payload.mode == "poll" else question_in.points,
-            allow_multiple=bool(getattr(question_in, "allow_multiple", False)),
+            # Several correct options *are* a multiple-answer question: derive
+            # the flag instead of trusting it. A client that sent two correct
+            # answers with allow_multiple false used to store an answer key the
+            # player read as single-choice (the extra answer could never score).
+            allow_multiple=bool(getattr(question_in, "allow_multiple", False))
+            or sum(1 for option in question_in.options if option.is_correct) > 1,
         )
         quiz.questions.append(question)
         # SQLite recycles the id of a deleted row. If an earlier raw delete left

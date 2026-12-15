@@ -202,6 +202,38 @@ def test_solo_session_cannot_be_joined(client):
     assert response.status_code == 403
 
 
+def test_two_correct_answers_make_a_multiple_answer_question(client):
+    """The answer key wins over the flag a client forgot to set.
+
+    A generated question can arrive with two correct options and no
+    allow_multiple flag. Trusting the flag stored a question the player read as
+    single-choice: the second right answer could never be selected, and the
+    editor collapsed the pair on the next save.
+    """
+    register_user(client)
+    payload = quiz_payload(
+        questions=[question_payload("Pick both", [("A", True), ("B", True), ("C", False)])]
+    )
+    for question in payload["questions"]:
+        question.pop("allow_multiple", None)
+    quiz = create_quiz(client, payload)
+
+    stored = client.get(f"/api/v1/quizzes/{quiz['id']}").json()
+    assert stored["questions"][0]["allow_multiple"] is True
+
+    created = create_solo_session(client, quiz["id"])
+    question = created["state"]["question"]
+    assert question["multiple_answers"] is True
+    key = answer_key(question, quiz)
+    answered = client.post(
+        f"/api/v1/sessions/{created['session']['code']}/answers",
+        json={"question_id": question["id"], "option_ids": key["correct"]},
+        headers={"X-Participant-Token": created["participant"]["token"]},
+    )
+    assert answered.status_code == 201
+    assert answered.json()["answer"]["is_correct"] is True
+
+
 def test_multiple_answers_require_every_correct_option(client):
     register_user(client)
     quiz = create_quiz(
