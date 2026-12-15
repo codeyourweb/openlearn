@@ -56,6 +56,8 @@ def test_publication_refuses_an_all_correct_key_and_names_the_question(client):
     # Second question of the paper: she can find it without reading a traceback.
     assert detail["question"] == 2
     assert "engaging session" in detail["title"]
+    # Entities are decoded: the author must read her own question, not markup.
+    assert "&nbsp;" not in detail["title"] and "\xa0" not in detail["title"]
 
 
 def test_publication_refuses_a_key_with_no_correct_answer(client):

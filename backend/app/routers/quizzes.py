@@ -8,6 +8,7 @@ endpoint. A quiz is only readable by someone else when it is published.
 
 from __future__ import annotations
 
+import html
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -1101,7 +1102,7 @@ def _answer_key_problem(payload: dict) -> dict | None:
         options = question.get("options") or []
         correct = sum(1 for option in options if option.get("is_correct"))
         title = re.sub(r"<[^>]+>", " ", str(question.get("text_html") or ""))
-        title = " ".join(title.split())[:120]
+        title = " ".join(html.unescape(title).replace("\xa0", " ").split())[:120]
         if correct == 0:
             return {"code": "answer_key_no_correct", "question": index + 1, "title": title}
         if correct == len(options):
