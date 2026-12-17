@@ -521,6 +521,22 @@ def test_a_solo_run_asks_for_a_name_and_files_the_result_book(browser):
         assert document.status == 200, document.text()
         assert document.headers["content-type"] == "application/pdf"
         assert document.body().startswith(b"%PDF-")
+
+        # The same two buttons carry three different contents: choosing another
+        # one rewires them, so the author never downloads a sheet she did not ask
+        # for.
+        export.locator("[data-export-view]").select_option("questions")
+        expect(csv_link).to_have_attribute("href", re.compile(r"view=questions"))
+        sheet_of_questions = context.request.get(f"{BASE_URL}{csv_link.get_attribute('href')}")
+        assert sheet_of_questions.status == 200, sheet_of_questions.text()
+        first_line = sheet_of_questions.text().lstrip("\ufeff").splitlines()[0]
+        # Four columns, the first one the question: the language follows the
+        # page, so only the shape is asserted here.
+        assert len(first_line.split(";")) == 4, first_line
+        assert first_line.split(";")[0] in ("Question", "Frage", "Pregunta", "Domanda", "Вопрос", "問題"), first_line
+
+        export.locator("[data-export-view]").select_option("candidates")
+        expect(pdf_link).to_have_attribute("href", re.compile(r"view=candidates"))
         assert recorder.errors == [], f"frontend errors: {recorder.errors}"
     finally:
         context.close()
