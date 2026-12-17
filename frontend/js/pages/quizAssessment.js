@@ -202,15 +202,36 @@ export function bindAssessment(root, quiz) {
       </table>
       <div class="assess-export">
         <p class="muted small">${escapeHtml(t("results.export_hint"))}</p>
-        <div class="row">
-          <a class="btn btn-sm" href="/api/v1/quizzes/${quiz.id}/attempts.csv?lang=${encodeURIComponent(
+        <div class="row export-row">
+          <label class="export-scope">
+            <span class="muted small">${escapeHtml(t("results.scope"))}</span>
+            <select class="input input-sm" data-export-view>
+              <option value="attempts">${escapeHtml(t("results.attempts"))}</option>
+              <option value="candidates">${escapeHtml(t("results.candidates"))}</option>
+              <option value="questions">${escapeHtml(t("results.scope_questions"))}</option>
+            </select>
+          </label>
+          <a class="btn btn-sm" data-export="csv" href="/api/v1/quizzes/${quiz.id}/attempts.csv?lang=${encodeURIComponent(
             lang,
           )}" download>${escapeHtml(t("results.export_csv"))}</a>
-          <a class="btn btn-sm" href="/api/v1/quizzes/${quiz.id}/attempts.pdf?lang=${encodeURIComponent(
+          <a class="btn btn-sm" data-export="pdf" href="/api/v1/quizzes/${quiz.id}/attempts.pdf?lang=${encodeURIComponent(
             lang,
           )}" download>${escapeHtml(t("results.export_pdf"))}</a>
         </div>
       </div>`;
+
+    const scope = body.querySelector("[data-export-view]");
+    if (scope) {
+      const relink = () => {
+        body.querySelectorAll("[data-export]").forEach((link) => {
+          link.href = `/api/v1/quizzes/${quiz.id}/attempts.${link.dataset.export}?lang=${encodeURIComponent(
+            lang,
+          )}&view=${encodeURIComponent(scope.value)}`;
+        });
+      };
+      scope.addEventListener("change", relink);
+      relink();
+    }
 
     body.querySelectorAll("[data-grant]").forEach((button) => {
       button.addEventListener("click", async () => {

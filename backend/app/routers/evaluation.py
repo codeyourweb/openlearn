@@ -17,13 +17,14 @@ played in a room and later retried from the link is counted once per attempt.
 
 from __future__ import annotations
 
+import html
 import re
 import secrets
 import unicodedata
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session as OrmSession
 
 from .. import results_export
@@ -95,6 +96,8 @@ def _attempt_rows(db: OrmSession, quiz: Quiz, limit: int = 2000) -> list[dict]:
     ).all()
     return [
         {
+            "participant_id": participant.id,
+            "user_id": participant.user_id,
             "candidate": _user_label(owner, participant.nickname),
             "nickname": participant.nickname,
             "email": owner.email if owner else "",
@@ -109,11 +112,96 @@ def _attempt_rows(db: OrmSession, quiz: Quiz, limit: int = 2000) -> list[dict]:
     ]
 
 
-def _download_name(quiz: Quiz, extension: str) -> str:
+def _candidate_rows(db: OrmSession, quiz: Quiz) -> list[dict]:
+    """The attempts, folded per candidate — the shape of the candidates sheet.
+
+    A candidate is a signed-in account; a guest who played once is a candidate
+    for that one run, named by the pseudo they typed. The best score is kept
+    beside the number of runs, because a trainer reads both.
+    """
+    totals: dict[str, dict] = {}
+    for attempt in _attempt_rows(db, quiz):
+        key = str(attempt.get("user_id") or f"guest-{attempt.get('participant_id')}")
+        bucket = totals.get(key)
+        if bucket is None:
+            bucket = totals[key] = {
+                "candidate": attempt.get("candidate") or "",
+                "nickname": attempt.get("nickname") or "",
+                "email": attempt.get("email") or "",
+                "runs": 0,
+                "best_score": 0,
+                "max_score": 0,
+                "last_at": None,
+            }
+        bucket["runs"] += 1
+        bucket["best_score"] = max(bucket["best_score"], attempt.get("score") or 0)
+        bucket["max_score"] = max(bucket["max_score"], attempt.get("max_score") or 0)
+        started = attempt.get("started_at")
+        if started and (bucket["last_at"] is None or started > bucket["last_at"]):
+            bucket["last_at"] = started
+    rows = list(totals.values())
+    rows.sort(key=lambda item: (-item["best_score"], item["candidate"].lower()))
+    return rows
+
+
+def _plain_text(markup: str) -> str:
+    """The wording an author recognises, without markup and without entities."""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", markup or ""))
+    return " ".join(text.replace("\xa0", " ").split())
+
+
+def _question_rows(db: OrmSession, quiz: Quiz, language: str = "en") -> list[dict]:
+    """Per question of the paper: answers received, answers right, and the rate.
+
+    Every run froze its own copy of the questions, so the same question number
+    appears in as many rows as there were runs; the rate is therefore counted by
+    *position*, across every attempt on the questionnaire. The wording comes
+    from the author's current draft, in the language of the export, because that
+    is the sentence she will read next to the figure.
+    """
+    counted = db.execute(
+        select(
+            SessionQuestion.position,
+            func.count(Answer.id),
+            func.coalesce(func.sum(case((Answer.is_correct.is_(True), 1), else_=0)), 0),
+        )
+        .join(GameSession, GameSession.id == SessionQuestion.session_id)
+        .outerjoin(Answer, Answer.session_question_id == SessionQuestion.id)
+        .outerjoin(Participant, Participant.id == Answer.participant_id)
+        .where(
+            GameSession.quiz_id == quiz.id,
+            or_(
+                Answer.id.is_(None),
+                Participant.is_host.is_(False),
+                GameSession.is_solo.is_(True),
+            ),
+        )
+        .group_by(SessionQuestion.position)
+    ).all()
+    seen = {position: (int(given or 0), int(correct or 0)) for position, given, correct in counted}
+
+    rows: list[dict] = []
+    for index, question in enumerate(sorted(quiz.questions, key=lambda item: item.position), start=1):
+        given, correct = seen.get(question.position, (0, 0))
+        wording = (question.text_translations or {}).get(language) or question.text_html
+        rows.append(
+            {
+                "position": index,
+                "text": _plain_text(wording),
+                "given": given,
+                "correct": correct,
+                "rate": round(100 * correct / given) if given else None,
+            }
+        )
+    return rows
+
+
+def _download_name(quiz: Quiz, extension: str, view: str = "") -> str:
     """A file name a reader recognises, on any file system."""
     folded = unicodedata.normalize("NFKD", quiz.title or "quiz").encode("ascii", "ignore").decode()
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", folded).strip("-").lower()[:60] or "quiz"
-    return f"resultats-{slug}-{date.today().isoformat()}.{extension}"
+    suffix = f"-{view}" if view and view != "attempts" else ""
+    return f"resultats-{slug}{suffix}-{date.today().isoformat()}.{extension}"
 
 
 # ---------------------------------------------------------------------------
@@ -313,44 +401,71 @@ def list_attempts(
     }
 
 
-@router.get("/quizzes/{quiz_id}/attempts.csv", summary="Download every attempt as a CSV sheet")
+#: What a result book can hold. The screen offers one of these at a time, and
+#: the file name carries it, so two downloads of the same day never overwrite
+#: each other in the author's download folder.
+EXPORT_VIEWS = ("attempts", "candidates", "questions")
+
+
+def _export_view(view: str) -> str:
+    if view not in EXPORT_VIEWS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Unknown content '{view}'. Choose one of: {', '.join(EXPORT_VIEWS)}.",
+        )
+    return view
+
+
+@router.get("/quizzes/{quiz_id}/attempts.csv", summary="Download the result book as a CSV sheet")
 def download_attempts_csv(
     quiz_id: int,
     lang: str = "en",
+    view: str = "attempts",
     db: OrmSession = Depends(get_db),
     user: User = Depends(require_user),
 ):
+    """One sheet, three possible contents: every attempt, per candidate, per question."""
+    view = _export_view(view)
     quiz = _owner_quiz(db, quiz_id, user)
-    payload = results_export.attempts_csv(
-        quiz_title=quiz.title,
-        attempts=_attempt_rows(db, quiz),
-        language=lang,
-    )
+    if view == "candidates":
+        payload = results_export.candidates_csv(candidates=_candidate_rows(db, quiz), language=lang)
+    elif view == "questions":
+        payload = results_export.questions_csv(questions=_question_rows(db, quiz, lang), language=lang)
+    else:
+        payload = results_export.attempts_csv(quiz_title=quiz.title, attempts=_attempt_rows(db, quiz), language=lang)
     return Response(
         content=payload,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "csv")}"'},
+        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "csv", view)}"'},
     )
 
 
-@router.get("/quizzes/{quiz_id}/attempts.pdf", summary="Download every attempt as a printable PDF")
+@router.get("/quizzes/{quiz_id}/attempts.pdf", summary="Download the result book as a printable PDF")
 def download_attempts_pdf(
     quiz_id: int,
     lang: str = "en",
+    view: str = "attempts",
     db: OrmSession = Depends(get_db),
     user: User = Depends(require_user),
 ):
+    view = _export_view(view)
     quiz = _owner_quiz(db, quiz_id, user)
-    payload = results_export.attempts_pdf(
-        quiz_title=quiz.title,
-        attempts=_attempt_rows(db, quiz),
-        language=lang,
-        footer="OpenLearn",
-    )
+    if view == "candidates":
+        payload = results_export.candidates_pdf(
+            quiz_title=quiz.title, candidates=_candidate_rows(db, quiz), language=lang, footer="OpenLearn"
+        )
+    elif view == "questions":
+        payload = results_export.questions_pdf(
+            quiz_title=quiz.title, questions=_question_rows(db, quiz, lang), language=lang, footer="OpenLearn"
+        )
+    else:
+        payload = results_export.attempts_pdf(
+            quiz_title=quiz.title, attempts=_attempt_rows(db, quiz), language=lang, footer="OpenLearn"
+        )
     return Response(
         content=payload,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "pdf")}"'},
+        headers={"Content-Disposition": f'attachment; filename="{_download_name(quiz, "pdf", view)}"'},
     )
 
 

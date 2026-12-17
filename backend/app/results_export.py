@@ -37,10 +37,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Score",
         "max_score": "Maximum score",
         "answered": "Answered questions",
+        "runs": "Runs",
+        "best": "Best score",
+        "last": "Last attempt",
+        "question": "Question",
+        "answers_received": "Answers received",
+        "correct_answers": "Correct answers",
+        "success_rate": "Success rate",
         "live": "Live",
         "solo": "Deferred",
-        "exported": "exported on {date}",
         "empty": "No attempt yet.",
+        "empty_answers": "No answer recorded yet.",
+        "exported": "exported on {date}",
     },
     "fr": {
         "title": "Résultats",
@@ -51,10 +59,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Score",
         "max_score": "Score maximal",
         "answered": "Questions traitées",
+        "runs": "Passages",
+        "best": "Meilleur score",
+        "last": "Dernière tentative",
+        "question": "Question",
+        "answers_received": "Réponses reçues",
+        "correct_answers": "Bonnes réponses",
+        "success_rate": "Taux de réussite",
         "live": "En direct",
         "solo": "Différé",
-        "exported": "exporté le {date}",
         "empty": "Aucune tentative pour le moment.",
+        "empty_answers": "Aucune réponse enregistrée pour le moment.",
+        "exported": "exporté le {date}",
     },
     "de": {
         "title": "Ergebnisse",
@@ -65,10 +81,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Punktestand",
         "max_score": "Höchstpunktzahl",
         "answered": "Beantwortete Fragen",
+        "runs": "Durchläufe",
+        "best": "Bestes Ergebnis",
+        "last": "Letzter Versuch",
+        "question": "Frage",
+        "answers_received": "Eingegangene Antworten",
+        "correct_answers": "Richtige Antworten",
+        "success_rate": "Erfolgsquote",
         "live": "Live",
         "solo": "Aufgeschoben",
+        "empty": "Noch kein Versuch vorhanden.",
+        "empty_answers": "Noch keine Antwort erfasst.",
         "exported": "exportiert am {date}",
-        "empty": "Noch kein Versuch.",
     },
     "es": {
         "title": "Resultados",
@@ -79,10 +103,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Puntuación",
         "max_score": "Puntuación máxima",
         "answered": "Preguntas respondidas",
+        "runs": "Ejecuciones",
+        "best": "Mejor puntuación",
+        "last": "Último intento",
+        "question": "Pregunta",
+        "answers_received": "Respuestas recibidas",
+        "correct_answers": "Respuestas correctas",
+        "success_rate": "Tasa de acierto",
         "live": "En vivo",
         "solo": "Diferido",
+        "empty": "Sin intentos aún.",
+        "empty_answers": "Todavía no hay respuestas registradas.",
         "exported": "exportado el {date}",
-        "empty": "Todavía no hay intentos.",
     },
     "it": {
         "title": "Risultati",
@@ -93,10 +125,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Punteggio",
         "max_score": "Punteggio massimo",
         "answered": "Domande svolte",
+        "runs": "Sessioni",
+        "best": "Punteggio migliore",
+        "last": "Ultimo tentativo",
+        "question": "Domanda",
+        "answers_received": "Risposte ricevute",
+        "correct_answers": "Risposte corrette",
+        "success_rate": "Percentuale di successo",
         "live": "In tempo reale",
         "solo": "Differito",
+        "empty": "Nessun tentativo effettuato.",
+        "empty_answers": "Nessuna risposta registrata per ora.",
         "exported": "esportato il {date}",
-        "empty": "Nessun tentativo per ora.",
     },
     "pt": {
         "title": "Resultados",
@@ -107,10 +147,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Pontuação",
         "max_score": "Pontuação máxima",
         "answered": "Perguntas respondidas",
+        "runs": "Passagens",
+        "best": "Melhor pontuação",
+        "last": "Última tentativa",
+        "question": "Pergunta",
+        "answers_received": "Respostas recebidas",
+        "correct_answers": "Respostas certas",
+        "success_rate": "Taxa de acerto",
         "live": "Em direto",
         "solo": "Diferido",
-        "exported": "exportado em {date}",
         "empty": "Ainda não há tentativas.",
+        "empty_answers": "Ainda não há respostas registadas.",
+        "exported": "exportado em {date}",
     },
     "ru": {
         "title": "Результаты",
@@ -121,10 +169,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "Счёт",
         "max_score": "Максимальный балл",
         "answered": "Отвечено вопросов",
+        "runs": "Попытки",
+        "best": "Лучший результат",
+        "last": "Последняя попытка",
+        "question": "Вопрос",
+        "answers_received": "Получено ответов",
+        "correct_answers": "Правильных ответов",
+        "success_rate": "Доля верных ответов",
         "live": "В реальном времени",
         "solo": "Отложенный",
-        "exported": "экспортировано {date}",
         "empty": "Попыток пока нет.",
+        "empty_answers": "Ответов пока не зафиксировано.",
+        "exported": "экспортировано {date}",
     },
     "ja": {
         "title": "結果",
@@ -135,10 +191,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "スコア",
         "max_score": "満点",
         "answered": "回答した問題",
+        "runs": "実施回数",
+        "best": "最高スコア",
+        "last": "最終試行",
+        "question": "問題",
+        "answers_received": "回答数",
+        "correct_answers": "正解数",
+        "success_rate": "正答率",
         "live": "ライブ",
         "solo": "後日実施",
+        "empty": "まだ回答はありません。",
+        "empty_answers": "まだ回答は記録されていません。",
         "exported": "{date} に書き出し",
-        "empty": "まだ受験記録がありません。",
     },
     "zh": {
         "title": "结果",
@@ -149,10 +213,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "得分",
         "max_score": "满分",
         "answered": "已答题目",
+        "runs": "运行次数",
+        "best": "最高分",
+        "last": "最后一次尝试",
+        "question": "题目",
+        "answers_received": "收到答案",
+        "correct_answers": "正确答案",
+        "success_rate": "正确率",
         "live": "实时",
         "solo": "延后",
+        "empty": "暂无尝试记录。",
+        "empty_answers": "尚无答题记录。",
         "exported": "{date} 导出",
-        "empty": "尚无作答记录。",
     },
     "hi": {
         "title": "परिणाम",
@@ -163,10 +235,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "स्कोर",
         "max_score": "अधिकतम अंक",
         "answered": "उत्तरित प्रश्न",
+        "runs": "प्रयास",
+        "best": "सर्वोत्तम स्कोर",
+        "last": "अंतिम प्रयास",
+        "question": "प्रश्न",
+        "answers_received": "प्राप्त उत्तर",
+        "correct_answers": "सही उत्तर",
+        "success_rate": "सफलता दर",
         "live": "लाइव",
         "solo": "स्व-गति",
-        "exported": "{date} को निर्यात",
         "empty": "अभी कोई प्रयास नहीं।",
+        "empty_answers": "अभी कोई उत्तर दर्ज नहीं हुआ।",
+        "exported": "{date} को निर्यात",
     },
     "bn": {
         "title": "ফলাফল",
@@ -177,10 +257,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "স্কোর",
         "max_score": "সর্বোচ্চ স্কোর",
         "answered": "উত্তর দেওয়া প্রশ্ন",
+        "runs": "অংশগ্রহণ",
+        "best": "সেরা স্কোর",
+        "last": "সর্বশেষ প্রয়াস",
+        "question": "প্রশ্ন",
+        "answers_received": "প্রাপ্ত উত্তর",
+        "correct_answers": "সঠিক উত্তর",
+        "success_rate": "সফলতার হার",
         "live": "লাইভ",
         "solo": "স্ব-গতি",
+        "empty": "এখনো কোনো প্রয়াস নেই।",
+        "empty_answers": "এখনও কোনো উত্তর নথিভুক্ত হয়নি।",
         "exported": "{date} তারিখে রপ্তানি",
-        "empty": "এখনও কোনো প্রচেষ্টা নেই।",
     },
     "ar": {
         "title": "النتائج",
@@ -191,10 +279,18 @@ RESULTS_LABELS: dict[str, dict[str, str]] = {
         "score": "النتيجة",
         "max_score": "الدرجة القصوى",
         "answered": "الأسئلة المجابة",
+        "runs": "مرات الخوض",
+        "best": "أفضل نتيجة",
+        "last": "آخر محاولة",
+        "question": "سؤال",
+        "answers_received": "الأجوبة المستلمة",
+        "correct_answers": "الأجوبة الصحيحة",
+        "success_rate": "نسبة النجاح",
         "live": "مباشر",
         "solo": "مؤجل",
+        "empty": "لا توجد محاولات حتى الآن.",
+        "empty_answers": "لم تُسجَّل أي إجابة بعد.",
         "exported": "تم التصدير في {date}",
-        "empty": "لا توجد محاولات بعد.",
     },
 }
 
@@ -226,49 +322,31 @@ def _stamp(value) -> str:
     return str(value)[:16].replace("T", " ")
 
 
-def attempts_csv(*, quiz_title: str, attempts: list[dict], language: str = "en") -> bytes:
-    """One line per attempt, in the interface language, readable by Excel."""
-    labels = labels_for(language)
+def _sheet_csv(header: list[str], rows: list[list], *, empty_note: str) -> bytes:
+    """One table, semicolon-separated, in the dialect Excel expects in French."""
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", lineterminator="\r\n", quoting=csv.QUOTE_MINIMAL)
-    writer.writerow(
-        [
-            labels["candidate"],
-            labels["email"],
-            labels["mode"],
-            labels["date"],
-            labels["score"],
-            labels["max_score"],
-            labels["answered"],
-        ]
-    )
-    for attempt in attempts:
-        writer.writerow(
-            [
-                _candidate_name(attempt),
-                attempt.get("email") or "",
-                labels["live"] if attempt.get("mode") == "live" else labels["solo"],
-                _stamp(attempt.get("started_at")),
-                attempt.get("score", 0),
-                attempt.get("max_score", 0),
-                attempt.get("answered", 0),
-            ]
-        )
-    if not attempts:
-        writer.writerow([labels["empty"]])
+    writer.writerow(header)
+    for row in rows:
+        writer.writerow(row)
+    if not rows:
+        writer.writerow([empty_note])
     # A byte-order mark: without it Excel opens the file in the system code page
     # and every accented name of a class list comes out mangled.
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 
-def attempts_pdf(
+def _sheet_pdf(
     *,
     quiz_title: str,
-    attempts: list[dict],
-    language: str = "en",
-    footer: str = "",
+    header: list[str],
+    rows: list[list],
+    widths: list[float],
+    language: str,
+    footer: str,
+    empty_note: str,
 ) -> bytes:
-    """The same table on A4, for a binder or a staff meeting."""
+    """One table on A4, for a binder or a staff meeting."""
     labels = labels_for(language)
     body_font, bold_font, _italic, _mono = _fonts()
     buffer = io.BytesIO()
@@ -296,27 +374,15 @@ def attempts_pdf(
     story.append(Paragraph(f"{exported}{(' · ' + footer) if footer else ''}", meta_style))
     story.append(Spacer(1, 8))
 
-    head = [
-        Paragraph(labels[key], head_style)
-        for key in ("candidate", "email", "mode", "date", "score", "max_score", "answered")
-    ]
-    rows = [head]
-    for attempt in attempts:
-        rows.append(
-            [
-                Paragraph(_sanitize(_candidate_name(attempt))[:80], cell_style),
-                Paragraph(_sanitize(str(attempt.get("email") or ""))[:80], cell_style),
-                Paragraph(labels["live"] if attempt.get("mode") == "live" else labels["solo"], cell_style),
-                Paragraph(_stamp(attempt.get("started_at")), cell_style),
-                Paragraph(str(attempt.get("score", 0)), cell_style),
-                Paragraph(str(attempt.get("max_score", 0)), cell_style),
-                Paragraph(str(attempt.get("answered", 0)), cell_style),
-            ]
-        )
-    if not attempts:
-        story.append(Paragraph(labels["empty"], meta_style))
+    if not rows:
+        story.append(Paragraph(_sanitize(empty_note), meta_style))
     else:
-        table = Table(rows, colWidths=[46 * mm, 42 * mm, 20 * mm, 26 * mm, 15 * mm, 18 * mm, 22 * mm], repeatRows=1)
+        table_rows = [[Paragraph(_sanitize(str(cell))[:220], head_style) for cell in header]]
+        for row in rows:
+            table_rows.append(
+                [Paragraph(_sanitize(str(cell))[:220], cell_style) for cell in row]
+            )
+        table = Table(table_rows, colWidths=[width * mm for width in widths], repeatRows=1)
         table.setStyle(
             TableStyle(
                 [
@@ -335,3 +401,154 @@ def attempts_pdf(
         story.append(table)
     doc.build(story)
     return buffer.getvalue()
+
+
+def _mode_label(attempt: dict, labels: dict[str, str]) -> str:
+    return labels["live"] if attempt.get("mode") == "live" else labels["solo"]
+
+
+def attempts_csv(*, quiz_title: str, attempts: list[dict], language: str = "en") -> bytes:
+    """One line per attempt, in the interface language, readable by Excel."""
+    labels = labels_for(language)
+    return _sheet_csv(
+        [labels["candidate"], labels["email"], labels["mode"], labels["date"], labels["score"], labels["max_score"], labels["answered"]],
+        [
+            [
+                _candidate_name(attempt),
+                attempt.get("email") or "",
+                _mode_label(attempt, labels),
+                _stamp(attempt.get("started_at")),
+                attempt.get("score", 0),
+                attempt.get("max_score", 0),
+                attempt.get("answered", 0),
+            ]
+            for attempt in attempts
+        ],
+        empty_note=labels["empty"],
+    )
+
+
+def attempts_pdf(
+    *,
+    quiz_title: str,
+    attempts: list[dict],
+    language: str = "en",
+    footer: str = "",
+) -> bytes:
+    """The same table on A4, for a binder or a staff meeting."""
+    labels = labels_for(language)
+    return _sheet_pdf(
+        quiz_title=quiz_title,
+        header=[labels[key] for key in ("candidate", "email", "mode", "date", "score", "max_score", "answered")],
+        rows=[
+            [
+                _candidate_name(attempt),
+                attempt.get("email") or "",
+                _mode_label(attempt, labels),
+                _stamp(attempt.get("started_at")),
+                attempt.get("score", 0),
+                attempt.get("max_score", 0),
+                attempt.get("answered", 0),
+            ]
+            for attempt in attempts
+        ],
+        widths=[46, 42, 20, 26, 15, 18, 22],
+        language=language,
+        footer=footer,
+        empty_note=labels["empty"],
+    )
+
+
+def candidates_csv(*, candidates: list[dict], language: str = "en") -> bytes:
+    """One line per candidate: how many runs, the best of them, and when.
+
+    The attempt sheet lists every run; this one answers the question a trainer
+    asks at the end of a period — who reached what, and how many tries it took.
+    """
+    labels = labels_for(language)
+    return _sheet_csv(
+        [labels["candidate"], labels["email"], labels["runs"], labels["best"], labels["max_score"], labels["last"]],
+        [
+            [
+                _candidate_name(item),
+                item.get("email") or "",
+                item.get("runs", 0),
+                item.get("best_score", 0),
+                item.get("max_score", 0),
+                _stamp(item.get("last_at")),
+            ]
+            for item in candidates
+        ],
+        empty_note=labels["empty"],
+    )
+
+
+def candidates_pdf(
+    *, quiz_title: str, candidates: list[dict], language: str = "en", footer: str = ""
+) -> bytes:
+    labels = labels_for(language)
+    return _sheet_pdf(
+        quiz_title=quiz_title,
+        header=[labels[key] for key in ("candidate", "email", "runs", "best", "max_score", "last")],
+        rows=[
+            [
+                _candidate_name(item),
+                item.get("email") or "",
+                item.get("runs", 0),
+                item.get("best_score", 0),
+                item.get("max_score", 0),
+                _stamp(item.get("last_at")),
+            ]
+            for item in candidates
+        ],
+        widths=[44, 38, 22, 22, 22, 28],
+        language=language,
+        footer=footer,
+        empty_note=labels["empty"],
+    )
+
+
+def questions_csv(*, questions: list[dict], language: str = "en") -> bytes:
+    """One line per question, with the share of the group that answered it right.
+
+    ``questions`` carries, per position: the wording already reduced to plain
+    text, how many answers were received, how many were correct, and the rate in
+    per cent — ``None`` when nobody has answered that question yet.
+    """
+    labels = labels_for(language)
+    return _sheet_csv(
+        [labels["question"], labels["answers_received"], labels["correct_answers"], labels["success_rate"]],
+        [
+            [
+                f"{item.get('position')}. {item.get('text') or ''}"[:220],
+                item.get("given", 0),
+                item.get("correct", 0),
+                f"{item['rate']} %" if item.get("rate") is not None else "",
+            ]
+            for item in questions
+        ],
+        empty_note=labels["empty_answers"],
+    )
+
+
+def questions_pdf(
+    *, quiz_title: str, questions: list[dict], language: str = "en", footer: str = ""
+) -> bytes:
+    labels = labels_for(language)
+    return _sheet_pdf(
+        quiz_title=quiz_title,
+        header=[labels[key] for key in ("question", "answers_received", "correct_answers", "success_rate")],
+        rows=[
+            [
+                f"{item.get('position')}. {item.get('text') or ''}"[:220],
+                item.get("given", 0),
+                item.get("correct", 0),
+                f"{item['rate']} %" if item.get("rate") is not None else "",
+            ]
+            for item in questions
+        ],
+        widths=[100, 26, 26, 26],
+        language=language,
+        footer=footer,
+        empty_note=labels["empty_answers"],
+    )

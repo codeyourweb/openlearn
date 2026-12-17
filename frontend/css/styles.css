@@ -3721,7 +3721,14 @@ a.tab .tab-count { font-size: .72rem; opacity: .8; }
   flex-wrap: wrap;
 }
 .assess-export p { margin: 0; }
-.assess-export .row { gap: 0.5rem; }
+.assess-export .row { gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.export-scope { display: inline-flex; align-items: center; gap: 0.4rem; }
+.export-scope select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.9rem; }
+@media (max-width: 560px) {
+  .export-row { width: 100%; }
+  .export-scope { flex: 1 1 100%; }
+  .export-scope select { flex: 1; }
+}
 .assess-table th {
   text-align: left;
   font-weight: 600;

@@ -17,7 +17,15 @@ import re
 from pathlib import Path
 
 import pytest
-from conftest import csrf_headers, login_user, publish_quiz, question_payload, quiz_payload, register_user
+from conftest import (
+    answer_key,
+    csrf_headers,
+    login_user,
+    publish_quiz,
+    question_payload,
+    quiz_payload,
+    register_user,
+)
 from pypdf import PdfReader
 
 from app.results_export import RESULTS_LABELS
@@ -36,6 +44,13 @@ COLUMN_KEYS = {
     "date": "results.date",
     "answered": "results.answered",
     "max_score": "results.max_score",
+    "runs": "results.runs",
+    "best": "results.best",
+    "last": "results.last",
+    "question": "results.question",
+    "answers_received": "results.answers_received",
+    "correct_answers": "results.correct_answers",
+    "success_rate": "results.success_rate",
 }
 
 
@@ -66,6 +81,28 @@ def _attempt(client, quiz_id: int, nickname: str) -> dict:
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def _run(client, quiz: dict, *, nickname: str = "", right: bool = True) -> dict:
+    """Sit the questionnaire once and answer the question, right or wrong."""
+    created = client.post(
+        f"/api/v1/quizzes/{quiz['id']}/sessions",
+        json={"mode": "solo", "nickname": nickname},
+        headers=csrf_headers(client),
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    code = body["session"]["code"]
+    token = body["participant"]["token"]
+    state = client.get(f"/api/v1/sessions/{code}/state", headers={"x-participant-token": token}).json()
+    keys = answer_key(state["question"], quiz)
+    answered = client.post(
+        f"/api/v1/sessions/{code}/answers",
+        json={"question_id": state["question"]["id"], "option_ids": keys["correct" if right else "wrong"]},
+        headers={**csrf_headers(client), "x-participant-token": token},
+    )
+    assert answered.status_code == 201, answered.text
+    return body
 
 
 def test_the_author_downloads_a_csv_sheet_of_every_attempt(client):
@@ -200,5 +237,113 @@ def test_the_export_labels_are_the_interface_vocabulary():
         source = _locale_source(language)
         for column, key in COLUMN_KEYS.items():
             assert labels[column] == _locale_value(source, key), (language, column, key)
-        for key in ("exported", "empty"):
+        for key in ("exported", "empty", "empty_answers"):
             assert labels[key].strip(), (language, key)
+
+
+def test_the_question_sheet_gives_the_success_rate_of_each_question(client):
+    """The figure a trainer needs after the test: what the group missed."""
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client)
+    publish_quiz(client, quiz["id"])
+
+    register_user(client, "one@example.com", display_name="Ada")
+    _run(client, quiz, right=True)
+    client.cookies.clear()
+    register_user(client, "two@example.com", display_name="Blaise")
+    _run(client, quiz, right=False)
+
+    login_user(client, "owner@example.com")
+    response = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?lang=fr&view=questions")
+    assert response.status_code == 200, response.text
+    text = response.content.decode("utf-8-sig")
+    header, *rows = text.strip().splitlines()
+    assert header.split(";") == ["Question", "Réponses reçues", "Bonnes réponses", "Taux de réussite"]
+    assert rows[0].split(";") == ["1. What is the answer?", "2", "1", "50 %"]
+
+
+def test_a_question_nobody_answered_shows_no_rate_at_all(client):
+    """An empty figure is not 0 %: the question has not been sat, not failed."""
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client)
+    publish_quiz(client, quiz["id"])
+
+    login_user(client, "owner@example.com")
+    text = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?lang=fr&view=questions").content.decode("utf-8-sig")
+    row = text.strip().splitlines()[1]
+    assert row.split(";") == ["1. What is the answer?", "0", "0", ""]
+
+
+def test_the_candidate_sheet_folds_the_runs_into_one_line_per_person(client):
+    """Two attempts, one candidate: the best score, and how many tries it took."""
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client, attempts=0)
+    publish_quiz(client, quiz["id"])
+
+    register_user(client, "one@example.com", display_name="Camille Régnier")
+    _run(client, quiz, nickname="Cam", right=False)
+    _run(client, quiz, nickname="Cam", right=True)
+
+    login_user(client, "owner@example.com")
+    text = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?lang=fr&view=candidates").content.decode("utf-8-sig")
+    header, *rows = text.strip().splitlines()
+    assert header.split(";") == [
+        "Candidat",
+        "E-mail",
+        "Passages",
+        "Meilleur score",
+        "Score maximal",
+        "Dernière tentative",
+    ]
+    assert len(rows) == 1, rows
+    cells = rows[0].split(";")
+    assert cells[0] == "Camille Régnier (Cam)"
+    assert cells[2] == "2"
+    assert cells[3] == "100"
+    assert cells[4] == "100"
+
+
+def test_the_two_new_sheets_open_as_documents(client):
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client, title="Vérification période 1")
+    publish_quiz(client, quiz["id"])
+    register_user(client, "one@example.com", display_name="Zoé Muller")
+    _run(client, quiz)
+
+    login_user(client, "owner@example.com")
+    for view, expected in (("candidates", "Passages"), ("questions", "Réponses reçues")):
+        response = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.pdf?lang=fr&view={view}")
+        assert response.status_code == 200, (view, response.text)
+        assert response.content.startswith(b"%PDF-")
+        text = " ".join(
+            " ".join((page.extract_text() or "").split()) for page in PdfReader(io.BytesIO(response.content)).pages
+        )
+        # A narrow column may break a word over two lines: compare without spaces.
+        flat = "".join(text.split())
+        assert "".join(expected.split()) in flat, (view, text)
+        assert "Vérificationpériode1" in flat
+
+
+def test_each_sheet_is_named_after_its_content(client):
+    """Two downloads of the same day must not overwrite each other."""
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client)
+    publish_quiz(client, quiz["id"])
+
+    login_user(client, "owner@example.com")
+    attempts = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv").headers["content-disposition"]
+    questions = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?view=questions").headers["content-disposition"]
+    assert "-questions-" in questions
+    assert "-questions-" not in attempts
+    assert "-candidates-" in client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?view=candidates").headers["content-disposition"]
+
+
+def test_an_unknown_sheet_is_refused_with_the_list(client):
+    register_user(client, "owner@example.com")
+    quiz = _quiz(client)
+    publish_quiz(client, quiz["id"])
+
+    login_user(client, "owner@example.com")
+    refused = client.get(f"/api/v1/quizzes/{quiz['id']}/attempts.csv?view=everything")
+    assert refused.status_code == 422
+    assert "attempts, candidates, questions" in refused.json()["detail"]
