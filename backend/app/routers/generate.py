@@ -155,6 +155,20 @@ def generate_adventure(
             level=payload.level,
         )
     except ai.AiError as exc:
+        if getattr(exc, "code", "") == "length":
+            # The one provider failure an author can act on: too much story for
+            # one answer. Given as a code, so the interface answers in the
+            # reader's language and names the two levers she holds.
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "code": "ai_story_too_long",
+                    "message": (
+                        "The story is too long for the model to write in one answer. "
+                        "Ask for fewer scenes, or shorten the brief."
+                    ),
+                },
+            ) from exc
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     if not payload.save:

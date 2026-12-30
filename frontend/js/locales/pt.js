@@ -1065,6 +1065,7 @@ export const pt = {
   "adv_new.generate": "Escrever a história",
   "adv_new.generating": "A escrever… pode demorar um minuto",
   "adv_new.failed": "Não foi possível gerar a história.",
+  "adv_new.too_long": "O enredo pedido é mais longo do que o modelo consegue escrever de uma vez. Tente com menos cenas ou encurte a indicação.",
   "adv_editor.ai_revise": "Rever com IA",
   "adv_editor.ai_instruction_ph": "Encurta a segunda cena, acrescenta uma personagem, suaviza o final…",
   "adv_editor.ai_apply": "Reescrever a história",

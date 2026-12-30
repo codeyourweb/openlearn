@@ -27,6 +27,9 @@ export function explainError(error, fallback = "") {
     if (detail.code === "answer_key_no_correct") {
       return t("editor.answer_key_no_correct", { n: detail.question });
     }
+    if (detail.code === "ai_story_too_long") {
+      return t("adv_new.too_long");
+    }
     return detail.message || fallback;
   }
   return detail || fallback;

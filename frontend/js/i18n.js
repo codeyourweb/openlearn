@@ -1143,6 +1143,7 @@ export const en = {
   "adv_new.generate": "Draft the story",
   "adv_new.generating": "Writing the story… this can take a minute",
   "adv_new.failed": "The story could not be generated.",
+  "adv_new.too_long": "The story asked for is longer than the model can write in one go. Try again with fewer scenes, or shorten the brief.",
   "adv_editor.ai_revise": "Revise with AI",
   "adv_editor.ai_instruction_ph": "Shorten the second scene, add a character, soften the ending…",
   "adv_editor.ai_apply": "Rewrite the story",

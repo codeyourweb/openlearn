@@ -47,9 +47,25 @@ MAX_TEXT = 500
 # on reasoning and returned nothing.
 RETRY_TOKEN_CEILING = 8000
 
+# A whole story is another matter: twelve scenes and their endings, written in
+# one answer by a model that also thinks before writing. At 8000 tokens the
+# JSON arrived cut in the middle of a sentence, twice, and the author was told
+# nothing she could act on. Measured on the demo instance: 12 scenes need about
+# 12000 tokens of room once the reasoning is paid for.
+STORY_TOKEN_CEILING = 16000
+
 
 class AiError(RuntimeError):
-    """Raised when the provider is unavailable or returns unusable content."""
+    """Raised when the provider is unavailable or returns unusable content.
+
+    ``code`` carries the reason an administrator would look for in the log, so
+    the interface can turn the one case an author *can* fix into a sentence:
+    a story too long for the model in a single answer.
+    """
+
+    def __init__(self, message: str, *, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 # One message for every provider failure: quota exhausted, model unreachable or
@@ -75,6 +91,7 @@ def _chat(
     max_tokens: int = 3000,
     temperature: float = 0.2,
     operation: str = "chat",
+    ceiling: int = RETRY_TOKEN_CEILING,
 ) -> str:
     started = time.monotonic()
     config = runtime.ai_config()
@@ -91,8 +108,8 @@ def _chat(
     # empty string flagged "length". One retry with more room turns a blank
     # "AI unavailable" into the answer the user asked for.
     budgets = [max_tokens]
-    if max_tokens < RETRY_TOKEN_CEILING:
-        budgets.append(min(max_tokens * 3, RETRY_TOKEN_CEILING))
+    if max_tokens < ceiling:
+        budgets.append(min(max_tokens * 3, ceiling))
 
     data: dict[str, Any] = {}
     response: httpx.Response | None = None
@@ -127,7 +144,28 @@ def _chat(
         choice = (data.get("choices") or [None])[0] if isinstance(data, dict) else None
         message = choice.get("message") if isinstance(choice, dict) else None
         content = message.get("content") if isinstance(message, dict) else None
-        if isinstance(content, str) and content.strip():
+        truncated = isinstance(choice, dict) and choice.get("finish_reason") == "length"
+        # A cut answer is an unfinished answer: half a story, or half a JSON
+        # object, is worth no more than an empty one. While there is budget left
+        # to ask for, ask again; the last attempt returns it as is.
+        if isinstance(content, str) and content.strip() and not (truncated and index < len(budgets) - 1):
+            if truncated:
+                # The last budget, and the answer is still cut: half a story or
+                # half a legal notice is not an answer. The caller is told why,
+                # so it can ask for less or say so to the author.
+                logger.warning("AI provider ran out of room (operation=%s)", operation)
+                log_forward.emit(
+                    "ai_call",
+                    outcome="failure",
+                    detail={
+                        "operation": operation,
+                        "model": config.model,
+                        "seconds": round(time.monotonic() - started, 2),
+                        "reason": "truncated",
+                    },
+                    source="ai",
+                )
+                raise AiError("The AI provider ran out of room before it finished.", code="length")
             # A call to a model is an action worth an audit trail: what was
             # asked (operation), which model, how long — never the text.
             log_forward.emit(
@@ -141,7 +179,6 @@ def _chat(
                 source="ai",
             )
             return content
-        truncated = isinstance(choice, dict) and choice.get("finish_reason") == "length"
         if not truncated or index == len(budgets) - 1:
             break
 
@@ -188,16 +225,31 @@ def _extract_json(text: str) -> dict:
     return data
 
 
-def _json_call(messages: list[dict[str, str]], *, max_tokens: int = 3000, temperature: float = 0.2) -> dict:
+def _json_call(
+    messages: list[dict[str, str]],
+    *,
+    max_tokens: int = 3000,
+    temperature: float = 0.2,
+    ceiling: int = RETRY_TOKEN_CEILING,
+) -> dict:
     try:
-        return _extract_json(_chat(messages, max_tokens=max_tokens, temperature=temperature))
+        return _extract_json(
+            _chat(messages, max_tokens=max_tokens, temperature=temperature, ceiling=ceiling)
+        )
     except AiError:
-        # One retry with an explicit reminder: models occasionally wrap or
-        # truncate JSON, and a second pass is much cheaper than a failed action.
+        # One retry with an explicit reminder — and more room: a JSON object
+        # cut in the middle is what exhausted its budget, so repeating the same
+        # budget at temperature 0 only truncates it again, one sentence later.
         nudge = messages + [
             {"role": "user", "content": "Return only a single valid JSON object, no prose, no markdown."}
         ]
-        return _extract_json(_chat(nudge, max_tokens=max_tokens, temperature=0.0))
+        room = min(max_tokens * 2, ceiling) if ceiling > max_tokens else max_tokens
+        try:
+            return _extract_json(
+                _chat(nudge, max_tokens=room, temperature=0.0, ceiling=ceiling)
+            )
+        except AiError as exc:
+            raise AiError(str(exc), code=getattr(exc, "code", "") or "") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -697,6 +749,17 @@ def _paragraph(text_: Any, *, limit: int = 2000) -> str:
     return f"<p>{cleaned}</p>" if cleaned else ""
 
 
+def story_budget(scene_count: int) -> int:
+    """How many tokens a whole story needs, reasoning included.
+
+    A model that thinks before it writes spends most of its budget before the
+    first word of the answer; twelve scenes plus their endings then do not fit
+    in 8000 tokens, and the JSON arrives cut in the middle. Roughly 1200 tokens
+    per scene is what the demo instance measured, ceiling included.
+    """
+    return min(STORY_TOKEN_CEILING, 1200 * max(1, scene_count) + 2500)
+
+
 def generate_adventure(
     *,
     topic: str,
@@ -729,8 +792,9 @@ def generate_adventure(
             {"role": "system", "content": ADVENTURE_SYSTEM},
             {"role": "user", "content": prompt},
         ],
-        max_tokens=min(8000, 900 * scene_count + 1500),
+        max_tokens=story_budget(scene_count),
         temperature=0.5,
+        ceiling=STORY_TOKEN_CEILING,
     )
     return normalise_generated_adventure(
         data, topic=topic, language=language, scene_count=scene_count
@@ -753,15 +817,16 @@ def revise_adventure(current: dict, instruction: str, *, language: str | None = 
         prompt += f"Write the content in {LANGUAGE_NAMES[language]}.\n"
     prompt += "Rules:\n" + "\n".join(f"- {rule}" for rule in _ADVENTURE_RULES) + "\n\n"
     prompt += _adventure_shape()
+    scene_count = len(current.get("nodes") or []) or 6
     data = _json_call(
         [
             {"role": "system", "content": ADVENTURE_SYSTEM},
             {"role": "user", "content": prompt},
         ],
-        max_tokens=8000,
+        max_tokens=story_budget(scene_count),
         temperature=0.3,
+        ceiling=STORY_TOKEN_CEILING,
     )
-    scene_count = len(current.get("nodes") or []) or 6
     return normalise_generated_adventure(
         data,
         topic=str(current.get("title") or "story"),

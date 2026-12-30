@@ -1065,6 +1065,7 @@ export const fr = {
   "adv_new.generate": "Écrire l'histoire",
   "adv_new.generating": "Rédaction en cours… cela peut prendre une minute",
   "adv_new.failed": "L'histoire n'a pas pu être générée.",
+  "adv_new.too_long": "Le récit demandé dépasse ce que le modèle peut écrire en une fois. Réessayez avec moins de scènes, ou raccourcissez la consigne.",
   "adv_editor.ai_revise": "Réviser avec l'IA",
   "adv_editor.ai_instruction_ph": "Raccourcis la deuxième scène, ajoute un personnage, adoucis la fin…",
   "adv_editor.ai_apply": "Réécrire l'histoire",

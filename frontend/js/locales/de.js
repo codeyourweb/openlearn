@@ -1065,6 +1065,7 @@ export const de = {
   "adv_new.generate": "Geschichte schreiben",
   "adv_new.generating": "Wird geschrieben… das kann eine Minute dauern",
   "adv_new.failed": "Die Geschichte konnte nicht erzeugt werden.",
+  "adv_new.too_long": "Die verlangte Geschichte ist länger, als das Modell in einem Zug schreiben kann. Versuchen Sie es mit weniger Szenen oder kürzen Sie die Vorgabe.",
   "adv_editor.ai_revise": "Mit KI überarbeiten",
   "adv_editor.ai_instruction_ph": "Kürze die zweite Szene, füge eine Figur hinzu, mildere das Ende ab…",
   "adv_editor.ai_apply": "Geschichte neu schreiben",

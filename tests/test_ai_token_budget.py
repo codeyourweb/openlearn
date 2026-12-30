@@ -114,3 +114,32 @@ def test_the_admin_self_test_shows_a_reasoning_models_answer(client, provider):
     body = response.json()
     assert body["ok"] is True
     assert body["answer"] == "pong", body
+
+
+def test_a_cut_answer_is_not_handed_over_as_if_it_were_complete(client, provider):
+    """Half a JSON object and half a story are the same thing: unfinished work.
+
+    The model returns text *and* ``finish_reason: length``. That text used to be
+    returned to the caller, which failed to parse it and told the author nothing.
+    """
+    calls = provider([_answer('{"nodes": [{"key": "intro"', "length"), _answer('{"nodes": []}')])
+
+    assert ai_module._chat([{"role": "user", "content": "ping"}], max_tokens=2000) == '{"nodes": []}'
+    assert len(calls) == 2
+    assert calls[1] > calls[0], calls
+
+
+def test_a_story_that_never_fits_says_why_in_its_error(client, provider):
+    calls = provider([_answer('{"nodes": [{"key": "intro"', "length")])
+
+    with pytest.raises(ai_module.AiError) as caught:
+        ai_module._chat([{"role": "user", "content": "ping"}], max_tokens=8000, ceiling=ai_module.STORY_TOKEN_CEILING)
+
+    assert caught.value.code == "length"
+    assert calls == [8000, 16000], f"the story budget was not raised to the story ceiling: {calls}"
+
+
+def test_the_story_budget_follows_the_number_of_scenes(client, provider):
+    assert ai_module.story_budget(6) == 9700
+    assert ai_module.story_budget(12) == ai_module.STORY_TOKEN_CEILING
+    assert ai_module.story_budget(1) == 3700

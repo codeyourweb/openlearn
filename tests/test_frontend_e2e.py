@@ -909,6 +909,73 @@ def test_a_refused_ai_generation_says_how_long_to_wait(browser):
         context.close()
 
 
+def test_a_story_too_long_says_so_where_the_author_is_looking(browser):
+    """A 502 used to leave the page silent; now the reason stays next to the button.
+
+    Reported from the demo instance: two requests for a twelve-scene adventure
+    answered 502, the model having spent its 8000 tokens thinking and cut the
+    JSON in the middle. The toast with the provider's English sentence vanished
+    in four seconds, and nothing else on the page said anything.
+    """
+    context, page, recorder = new_page(browser)
+    try:
+        email = f"story-{uuid.uuid4().hex[:8]}@example.com"
+        register_through_ui(page, email, "Adventure Author")
+        page.route(
+            "**/api/v1/ai/status",
+            lambda route: route.fulfill(
+                status=200,
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "available": True,
+                        "model": "e2e-model",
+                        "languages": ["fr", "en"],
+                        "web_search": False,
+                        "enabled": True,
+                    }
+                ),
+            ),
+        )
+        page.route(
+            "**/api/v1/ai/adventures",
+            lambda route: route.fulfill(
+                status=502,
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "detail": {
+                            "code": "ai_story_too_long",
+                            "message": "The story is too long for the model to write in one answer.",
+                        }
+                    }
+                ),
+            ),
+        )
+        page.goto(f"{BASE_URL}/adventures/new/ai", wait_until="networkidle")
+        page.fill("#adv-topic", "Un projet, une formation !")
+        page.click('[data-act="generate"]')
+
+        status = page.locator("[data-status]")
+        status.wait_for(state="visible", timeout=15000)
+        page.wait_for_function(
+            "() => (document.querySelector('[data-status]').textContent || '').trim().length > 0",
+            timeout=15000,
+        )
+        message = status.inner_text()
+        # The provider's own sentence is English and unhelpful; the sentence the
+        # author reads names what she can change.
+        assert "too long" not in message.lower(), message
+        assert "scene" in message.lower(), message
+
+        # The toast is gone after a few seconds; the reason is still there.
+        page.wait_for_timeout(5200)
+        assert page.locator("#toast-region .toast").count() == 0
+        assert status.inner_text().strip() == message.strip()
+    finally:
+        context.close()
+
+
 def test_the_editor_deletes_the_question_that_was_clicked(browser):
     """The cross removes the card under the pointer, not the last one, and asks first.
 

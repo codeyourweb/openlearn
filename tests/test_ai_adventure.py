@@ -190,3 +190,47 @@ def test_a_stranger_cannot_revise_someone_elses_story(client, fake_ai):
         headers=csrf_headers(client),
     )
     assert response.status_code == 403
+
+
+def test_a_cut_story_is_asked_again_with_more_room(client, fake_ai, monkeypatch):
+    """The answer arrived cut mid-sentence; the second call gets double the room."""
+    register_user(client, email="author@example.org")
+    calls: list[dict] = []
+
+    def chat(messages, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            return json.dumps(MESSY_STORY)[:120]
+        return json.dumps(MESSY_STORY)
+
+    monkeypatch.setattr(ai_module, "_chat", chat)
+    response = client.post(
+        "/api/v1/ai/adventures",
+        json={"topic": "La forêt de Brocéliande", "scene_count": 6, "language": "fr", "save": False},
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 200, response.text
+    assert len(calls) == 2, calls
+    assert calls[1]["max_tokens"] > calls[0]["max_tokens"], calls
+    assert calls[0]["max_tokens"] == ai_module.story_budget(6)
+
+
+def test_a_story_the_model_cannot_finish_names_the_two_levers(client, fake_ai, monkeypatch):
+    """An author who asks for twelve scenes must read what to change, not a 502."""
+    register_user(client, email="author@example.org")
+
+    def chat(messages, **kwargs):
+        raise ai_module.AiError("The AI provider ran out of room before it finished.", code="length")
+
+    monkeypatch.setattr(ai_module, "_chat", chat)
+    response = client.post(
+        "/api/v1/ai/adventures",
+        json={"topic": "Un projet, une formation !", "scene_count": 12, "language": "fr", "save": False},
+        headers=csrf_headers(client),
+    )
+
+    assert response.status_code == 502, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "ai_story_too_long"
+    assert "fewer scenes" in detail["message"]

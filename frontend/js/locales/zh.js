@@ -1065,6 +1065,7 @@ export const zh = {
   "adv_new.generate": "生成故事",
   "adv_new.generating": "正在撰写…可能需要一分钟",
   "adv_new.failed": "无法生成故事。",
+  "adv_new.too_long": "要求的故事超出了模型一次能写出的长度。请减少场景数量，或缩短说明。",
   "adv_editor.ai_revise": "用 AI 修改",
   "adv_editor.ai_instruction_ph": "缩短第二幕，加入一个人物，缓和结局…",
   "adv_editor.ai_apply": "重写故事",

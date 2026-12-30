@@ -1065,6 +1065,7 @@ export const ja = {
   "adv_new.generate": "物語を生成",
   "adv_new.generating": "執筆中…1分ほどかかることがあります",
   "adv_new.failed": "物語を生成できませんでした。",
+  "adv_new.too_long": "求められた物語は、モデルが一度に書ける量を超えています。場面を減らすか、指示を短くしてお試しください。",
   "adv_editor.ai_revise": "AIで改稿",
   "adv_editor.ai_instruction_ph": "2番目のシーンを短く、人物を追加、結末をやわらかく…",
   "adv_editor.ai_apply": "物語を書き直す",

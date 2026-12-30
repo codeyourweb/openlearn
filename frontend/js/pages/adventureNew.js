@@ -185,8 +185,11 @@ export async function renderAdventureAi() {
       // one, and nothing about it is generated-only.
       navigate(`/adventures/${quiz.id}/edit`, { replace: true });
     } catch (error) {
-      toast(explainError(error, t("adv_new.failed")), "error");
-      status.textContent = "";
+      const reason = explainError(error, t("adv_new.failed"));
+      toast(reason, "error");
+      // A toast disappears; the reason the story did not come stays next to
+      // the button, so it can be read twice before changing the brief.
+      status.textContent = reason;
       button.disabled = false;
     }
   });
